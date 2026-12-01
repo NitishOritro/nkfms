@@ -4,20 +4,22 @@ import * as Calc from '../utils/calc';
 import * as U from '../utils/format';
 import {
   Printer, FileText, ChevronLeft, ChevronDown, Layers, Building2, Store,
-  ClipboardList, CheckSquare, Square, Users
+  ClipboardList, CheckSquare, Square, Users, PieChart
 } from 'lucide-react';
 import { Watermark } from '../components/Watermark';
 import { ResidentBadge } from '../components/ResidentBadge';
 import { MonthSelector } from '../components/MonthSelector';
 import { LOGO_BASE64 } from '../assets/logoData';
 import QRCode from 'qrcode';
+import { expenseAnalysis, ANALYSIS_FIRST_MONTH } from '../utils/analysis';
+import { ExpenseAnalysisPages } from './ExpenseAnalysisReport';
 
 // ছাপা কাগজ থেকে অনলাইন রিপোর্টে যাওয়ার ঠিকানা — ফুটারের লেখা ও QR, দুটোরই উৎস
 const REPORT_LINK = 'https://nkfms-8c1a6.web.app/#/reports';
 
 // QR-এ রিপোর্টের পরিচয়ও থাকে: #/reports?rt=<ধরন>&rm=<মাস>&rf=<ফ্ল্যাট>।
 // স্ক্যান করলে ভিউ মোডে ঢুকে (AuthContext) ঠিক সেই রিপোর্টটিই খুলে যায়।
-const REPORT_TYPES = ['monthly', 'selective', 'dues-list', 'cashbook', 'ledger', 'shop-rent', 'shop-summary', 'shop-ledger'];
+const REPORT_TYPES = ['monthly', 'selective', 'dues-list', 'cashbook', 'ledger', 'shop-rent', 'shop-summary', 'shop-ledger', 'expense-analysis'];
 function readDeepLink() {
   const h = typeof window !== 'undefined' ? window.location.hash || '' : '';
   const qi = h.indexOf('?');
@@ -28,7 +30,9 @@ function readDeepLink() {
     rm: /^[0-9]{4}-[0-9]{2}$/.test(p.get('rm') || '') ? p.get('rm') : null,
     rf: p.get('rf') || null,
     rs: p.get('rs') || null,  // দোকানভিত্তিক খতিয়ানে কোন দোকান
-    rtn: p.get('rtn') || null // ঐ দোকানের কোন ভাড়াটিয়ার সময়কাল (খালি = পুরো দোকান)
+    rtn: p.get('rtn') || null, // ঐ দোকানের কোন ভাড়াটিয়ার সময়কাল (খালি = পুরো দোকান)
+    // জমা ও খরচ বিশ্লেষণ কোন মাস থেকে শুরু (শেষ মাস = rm)
+    rfm: /^[0-9]{4}-[0-9]{2}$/.test(p.get('rfm') || '') ? p.get('rfm') : null
   };
 }
 
@@ -235,8 +239,32 @@ export function ReportView({
   });
   const [duesPickerOpen, setDuesPickerOpen] = useState(false);
 
+  // ---- জমা ও খাতওয়ারি খরচ বিশ্লেষণ — শুরুর মাস (শেষ মাস = উপরের মাস-বাছাই) ----
+  const [analysisFrom, setAnalysisFrom] = useState(
+    (deep && deep.rt === 'expense-analysis' && deep.rfm) || ANALYSIS_FIRST_MONTH
+  );
+  // সংযুক্তি (প্রতিটি খরচের তালিকা) ছাপা হবে কি না
+  const [analysisDetail, setAnalysisDetail] = useState(true);
+
   const s = data.settings;
   const monthShort = U.monthLabelShort(selectedMonth);
+
+  // খাতওয়ারি হিসাব ফেব্রুয়ারি-২৫ থেকেই আছে (তার আগেরটি একত্রিত) — সীমার ভেতরে রাখা
+  const analysisTo =
+    U.monthIndex(selectedMonth) < U.monthIndex(ANALYSIS_FIRST_MONTH) ? ANALYSIS_FIRST_MONTH : selectedMonth;
+  const analysisFromEff =
+    U.monthIndex(analysisFrom) > U.monthIndex(analysisTo)
+      ? analysisTo
+      : U.monthIndex(analysisFrom) < U.monthIndex(ANALYSIS_FIRST_MONTH)
+        ? ANALYSIS_FIRST_MONTH
+        : analysisFrom;
+  const analysisFromOptions = [];
+  for (let i = U.monthIndex(ANALYSIS_FIRST_MONTH); i <= U.monthIndex(analysisTo); i += 1) {
+    analysisFromOptions.push(U.indexToMonth(i));
+  }
+  const analysis =
+    reportType === 'expense-analysis' ? expenseAnalysis(data, analysisFromEff, analysisTo) : null;
+  const analysisRange = `${U.monthLabelShort(analysisFromEff)} হতে ${U.monthLabelShort(analysisTo)}`;
 
   const { rows, totals } = Calc.summary(data, selectedMonth);
 
@@ -261,7 +289,8 @@ export function ReportView({
   useEffect(() => { autoPrintRef.current = autoPrint; }, [autoPrint]);
   const cashNudgeRef = useRef(null);
   useEffect(() => {
-    if (reportType === 'cashbook' && !autoPrintRef.current) {
+    // জমা ও খরচ বিশ্লেষণেও একই — চলতি মাসের খতিয়ান অসম্পূর্ণ, গড় বিকৃত হয়
+    if ((reportType === 'cashbook' || reportType === 'expense-analysis') && !autoPrintRef.current) {
       setSelectedMonth((m) => {
         if (m !== U.currentMonth()) return m;
         cashNudgeRef.current = { from: m, to: U.addMonths(m, -1) };
@@ -274,7 +303,7 @@ export function ReportView({
       // নইলে মাসিক সারসংক্ষেপে ফিরে অবাক হতে হয় কেন মাস পিছিয়ে আছে।
       const nudge = cashNudgeRef.current;
       cashNudgeRef.current = null;
-      if (reportType === 'cashbook' && nudge) {
+      if ((reportType === 'cashbook' || reportType === 'expense-analysis') && nudge) {
         setSelectedMonth((m) => (m === nudge.to ? nudge.from : m));
       }
     };
@@ -446,7 +475,8 @@ export function ReportView({
 
   // হেডারের তারিখ = রিপোর্ট যতটুকু সময় ঢেকেছে তার শেষ দিন। লেজার ছাড়া
   // বাকি সব রিপোর্ট নির্বাচিত মাস পর্যন্ত, তাই তারিখও সেই মাসের শেষ দিন।
-  const headDateMonth = reportType === 'ledger' ? ledgerMonth : selectedMonth;
+  const headDateMonth =
+    reportType === 'ledger' ? ledgerMonth : reportType === 'expense-analysis' ? analysisTo : selectedMonth;
 
   // ---- ফোনে "এক নজরে পুরো পাতা" ----
   // শিটটি সবসময় আসল A4 মাপে (৭৯৪px) আঁকা হয়; ফোনে তাই পাশে সরিয়ে
@@ -590,6 +620,7 @@ export function ReportView({
       if (ledgerFlat) q.set('rf', ledgerFlat.id);
     } else {
       q.set('rm', selectedMonth);
+      if (reportType === 'expense-analysis') q.set('rfm', analysisFromEff);
       if (reportType === 'shop-ledger' && shopLedgerShop) {
         q.set('rs', shopLedgerShop.id);
         if (shopLedgerTenancy) q.set('rtn', shopLedgerTenancy.id);
@@ -618,6 +649,7 @@ export function ReportView({
     else if (reportType === 'ledger') t = `ফ্ল্যাট ${ledgerFlat ? ledgerFlat.flatNo : ''} লেজার - ${U.monthLabelShort(ledgerMonth)} পর্যন্ত`;
     else if (reportType === 'shop-rent') t = `দোকান ভাড়া আদায় ও বকেয়া বিবরণী - ${monthShort}`;
     else if (reportType === 'shop-summary') t = `দোকানওয়ারি হিসাব সারসংক্ষেপ - ${upto}`;
+    else if (reportType === 'expense-analysis') t = `জমা ও খাতওয়ারি খরচ বিশ্লেষণ - ${analysisRange}`;
     else if (reportType === 'shop-ledger') {
       const who = shopLedgerShop ? Calc.shopLabel(shopLedgerShop) : 'দোকান';
       t = shopLedgerTenancy
@@ -670,6 +702,7 @@ export function ReportView({
           {reportType === 'ledger' && `ফ্ল্যাটভিত্তিক সার্ভিস চার্জ লেজার ও বকেয়া বিবরণী (${ledgerMonthLabel} পর্যন্ত)`}
           {reportType === 'shop-rent' && `দোকান ভাড়া আদায় ও বকেয়া বিবরণী (${monthShort})`}
           {reportType === 'shop-summary' && `দোকানওয়ারি হিসাব সারসংক্ষেপ (${monthShort} পর্যন্ত)`}
+          {reportType === 'expense-analysis' && `সার্ভিস চার্জ জমা ও খাতওয়ারি খরচ বিশ্লেষণ (${analysisRange})`}
           {reportType === 'shop-ledger' && (shopLedgerTenancy
             ? `ভাড়াটিয়ার চূড়ান্ত হিসাব — ভাড়া, বিদ্যুৎ ও অ্যাডভান্স (${U.monthLabelShort(shopLedgerFrom)} হতে ${shopLedgerToShort})`
             : `দোকানভিত্তিক ভাড়ার লেজার ও বকেয়া বিবরণী (${monthShort} পর্যন্ত)`)}
@@ -787,6 +820,47 @@ export function ReportView({
           >
             <Store size={14} /> দোকানভিত্তিক খতিয়ান
           </button>
+          <button
+            onClick={() => setReportType('expense-analysis')}
+            className={`btn btn-sm ${reportType === 'expense-analysis' ? 'btn-primary' : 'btn-outline'}`}
+          >
+            <PieChart size={14} /> জমা ও খরচ বিশ্লেষণ
+          </button>
+
+          {/* বিশ্লেষণ কোন মাস থেকে — শেষ মাস ডান পাশের মাস-বাছাই থেকে আসে */}
+          {reportType === 'expense-analysis' && analysis && (
+            <>
+              <div className="ledger-flat-picker">
+                <span className="picker-icon" aria-hidden="true">
+                  <PieChart size={15} />
+                </span>
+                <label htmlFor="analysis-from">শুরুর মাস</label>
+                <div className="picker-select">
+                  <select
+                    id="analysis-from"
+                    value={analysisFromEff}
+                    onChange={(e) => setAnalysisFrom(e.target.value)}
+                  >
+                    {analysisFromOptions.map((m) => (
+                      <option key={m} value={m}>{U.monthLabel(m)} হতে</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={15} className="picker-chevron" aria-hidden="true" />
+                </div>
+                <span className="picker-count" title={`${U.monthLabel(analysisTo)} পর্যন্ত মোট মাস`}>
+                  {U.bnDigits(analysis.count)} মাস
+                </span>
+              </div>
+              <label className="ea-detail-toggle" title="প্রতিটি খরচের খাতওয়ারি তালিকা রিপোর্টের শেষে যোগ হয়">
+                <input
+                  type="checkbox"
+                  checked={analysisDetail}
+                  onChange={(e) => setAnalysisDetail(e.target.checked)}
+                />
+                বিস্তারিত তালিকাসহ
+              </label>
+            </>
+          )}
 
           {/* দোকান বাছাই — ফ্ল্যাট লেজারের ঘরটির মতোই, বোতামের গায়ে */}
           {reportType === 'shop-ledger' && (
@@ -994,8 +1068,8 @@ export function ReportView({
         {/* Centered Watermark ও 3-Column Header — মাসভিত্তিক বকেয়া লিস্ট
             ছাড়া সব রিপোর্টে শিটের উপরে একবার; ওই লিস্টে প্রতি পাতায় আলাদা */}
         {/* দোকান ভাড়া বিবরণী দুই পাতার — জলছাপ ও শিরোনাম পাতার ভেতরে বসে */}
-        {reportType !== 'dues-list' && reportType !== 'shop-rent' && reportType !== 'shop-summary' && reportType !== 'shop-ledger' && <Watermark logoSrc={LOGO_BASE64} opacity={0.12} />}
-        {reportType !== 'dues-list' && reportType !== 'shop-rent' && reportType !== 'shop-summary' && reportType !== 'shop-ledger' && headBlock}
+        {reportType !== 'dues-list' && reportType !== 'shop-rent' && reportType !== 'shop-summary' && reportType !== 'shop-ledger' && reportType !== 'expense-analysis' && <Watermark logoSrc={LOGO_BASE64} opacity={0.12} />}
+        {reportType !== 'dues-list' && reportType !== 'shop-rent' && reportType !== 'shop-summary' && reportType !== 'shop-ledger' && reportType !== 'expense-analysis' && headBlock}
 
         {/* REPORT 1: Monthly Summary */}
         {reportType === 'monthly' && (
@@ -2599,9 +2673,20 @@ export function ReportView({
           </>
         )}
 
+        {/* REPORT: সার্ভিস চার্জ জমা ও খাতওয়ারি খরচ বিশ্লেষণ — সারসংক্ষেপ, মাসওয়ারি ছক, সংযুক্তি */}
+        {reportType === 'expense-analysis' && analysis && (
+          <ExpenseAnalysisPages
+            a={analysis}
+            headBlock={headBlock}
+            signsBlock={signsBlock}
+            footerLinkBlock={footerLinkBlock}
+            showDetail={analysisDetail}
+          />
+        )}
+
         {/* সব রিপোর্টের নিচে: ছাপা কাগজ থেকে সরাসরি অনলাইন রিপোর্টে যাওয়ার পথ।
             মাসভিত্তিক বকেয়া লিস্টে প্রতি পাতায়, দোকান ভাড়া বিবরণীতে ২য় পাতার ভেতরে। */}
-        {reportType !== 'dues-list' && reportType !== 'shop-rent' && reportType !== 'shop-summary' && reportType !== 'shop-ledger' && footerLinkBlock}
+        {reportType !== 'dues-list' && reportType !== 'shop-rent' && reportType !== 'shop-summary' && reportType !== 'shop-ledger' && reportType !== 'expense-analysis' && footerLinkBlock}
       </div>
       </div>
     </div>

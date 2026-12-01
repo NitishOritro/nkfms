@@ -989,3 +989,73 @@
   }
   table.tbl-shop-ledger tr.tenant-settle-row { page-break-inside: avoid; }
 }
+
+@media print {
+  /* জমা ও খাতওয়ারি খরচ বিশ্লেষণ — ১ম পাতা সারসংক্ষেপ, ২য় পাতা মাসওয়ারি ছক,
+     এরপর সংযুক্তি (একাধিক পাতায় গড়ায়; ছকের শিরোনাম প্রতি পাতায় ফিরে আসে) */
+  .ea-caption { font-size: 10.5px !important; margin: 0 0 5px !important; color: #000 !important; }
+  .ea-kpis { gap: 6px !important; }
+  .ea-kpis .k {
+    padding: 3px 7px !important;
+    border: 1px solid #000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .ea-kpis .k span { font-size: 9.5px !important; color: #000 !important; }
+  .ea-kpis .k b { font-size: 15px !important; }
+  .ea-kpis .k small { font-size: 8.5px !important; }
+
+  table.tbl-ea { margin-top: 2px !important; }
+  table.tbl-ea th,
+  table.tbl-ea td {
+    font-size: 10.5px !important;
+    padding: 2px 5px !important;
+    line-height: 1.3 !important;
+  }
+  table.tbl-ea th { font-size: 10px !important; }
+  .ea-page .shop-page-title { margin: 6px 0 2px !important; font-size: 12px !important; }
+  .ea-sub { font-size: 8.5px !important; color: #333 !important; }
+  .ea-bar .t i {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .ea-foot-note { font-size: 9.5px !important; margin-top: 3px !important; color: #000 !important; }
+  .ea-obs {
+    font-size: 10.5px !important;
+    line-height: 1.42 !important;
+    color: #000 !important;
+    list-style: bengali outside !important;
+    padding-left: 22px !important;
+  }
+  .ea-obs li { display: list-item !important; }
+  .ea-obs li + li { margin-top: 1px !important; }
+  .ea-page .print-foot { margin-top: 8px !important; }
+
+  table.tbl-ea-months th,
+  table.tbl-ea-months td { font-size: 10.5px !important; padding: 2.5px 4px !important; }
+  table.tbl-ea-months.is-dense th,
+  table.tbl-ea-months.is-dense td { font-size: 9px !important; padding: 1.2px 3px !important; }
+  table.tbl-ea-months .grp { border-left: 2px solid #000 !important; }
+  table.tbl-ea-months tfoot tr.sub td { font-size: 9.5px !important; }
+
+  table.tbl-ea-detail th,
+  table.tbl-ea-detail td { font-size: 9.5px !important; padding: 1.5px 5px !important; }
+  table.tbl-ea-detail tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+  table.tbl-ea-detail tr.cat-row > td {
+    background: #e2e8f0 !important;
+    font-size: 10.5px !important;
+    font-weight: 700 !important;
+    border-top: 1.25px solid #000 !important;
+    border-bottom: 1.25px solid #000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  /* খাতের শিরোনাম-সারি পাতার একদম নিচে একা পড়ে থাকবে না */
+  table.tbl-ea-detail tr.cat-row { break-after: avoid !important; page-break-after: avoid !important; }
+  table.tbl-ea-detail tr.total-row > td {
+    font-weight: 700 !important;
+    border-top: 1.25px solid #000 !important;
+  }
+  /* ছকের শিরোনাম প্রতি পাতায়, কিন্তু মোটের সারি কেবল শেষে */
+  table.tbl-ea-detail thead { display: table-header-group !important; }
+}

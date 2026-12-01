@@ -1,0 +1,496 @@
+import React from 'react';
+import * as U from '../utils/format';
+import { Watermark } from '../components/Watermark';
+import { LOGO_BASE64 } from '../assets/logoData';
+
+// রিপোর্ট: সার্ভিস চার্জ জমা ও খাতওয়ারি খরচ বিশ্লেষণ
+// হিসাব utils/analysis.js (expenseAnalysis) থেকে আসে — এখানে কেবল সাজানো।
+//   ১ম পাতা: সারসংক্ষেপ — জমা, খাতওয়ারি খরচ, ক্যাশের হিসাব, পর্যবেক্ষণ
+//   ২য় পাতা: মাসওয়ারি ছক, স্বাক্ষর, QR
+//   সংযুক্তি: খাতওয়ারি প্রতিটি খরচের তালিকা (ইচ্ছাধীন)
+
+const money = (n) => U.bnNumber(Math.round(Number(n) || 0));
+const pct = (n) => `${U.bnDigits((Number(n) || 0).toFixed(1))}%`;
+const share = (part, whole) => (whole ? (part / whole) * 100 : 0);
+const mShort = (m) => U.monthLabelShort(m);
+const BLANK = <span style={{ color: '#94a3b8' }}>—</span>;
+// নিয়মিত খাতে (বিদ্যুৎ/পানি/বেতন) কোনো মাসে এন্ট্রি না থাকলে লাল '-' — চোখে পড়ার জন্য
+const MISSING = <span className="dash">-</span>;
+const REGULAR = ['electricity', 'wasa', 'salary'];
+
+/** হিসাব থেকে নিজে বানানো পর্যবেক্ষণ — অঙ্ক বদলালে লেখাও বদলায় */
+function observations(a) {
+  const out = [];
+  const n = a.count;
+  const cat = (id) => a.cats.find((c) => c.id === id);
+  const gap = -a.net;
+
+  if (a.collection > 0) {
+    out.push(
+      gap > 0
+        ? <>জমার চেয়ে খরচ <b>{money(gap)}</b> টাকা বেশি — জমার প্রতি ১০০ টাকার বিপরীতে খরচ <b>{U.bnDigits(share(a.opExpense, a.collection).toFixed(1))}</b> টাকা। মাসে গড়ে জমা {money(a.collection / n)}, খরচ {money(a.opExpense / n)}; গড় মাসিক ঘাটতি <b>{money(gap / n)}</b>।</>
+        : <>খরচ মিটিয়ে জমা থেকে <b>{money(-gap)}</b> টাকা উদ্বৃত্ত — জমার প্রতি ১০০ টাকার বিপরীতে খরচ <b>{U.bnDigits(share(a.opExpense, a.collection).toFixed(1))}</b> টাকা। মাসে গড়ে জমা {money(a.collection / n)}, খরচ {money(a.opExpense / n)}।</>
+    );
+  }
+
+  const ranked = a.cats.slice().sort((x, y) => y.total - x.total).filter((c) => c.total > 0);
+  if (ranked.length >= 2) {
+    out.push(
+      <>সবচেয়ে বড় খাত <b>{ranked[0].label}</b> — মোট খরচের {pct(ranked[0].shareOfExpense)}; এরপর {ranked[1].label} ({pct(ranked[1].shareOfExpense)})।</>
+    );
+  }
+
+  const fixed = REGULAR.reduce((t, id) => t + cat(id).total, 0);
+  const rest = cat('misc').total + cat('meeting').total;
+  if (fixed > 0 && a.collection > 0) {
+    const fs = share(fixed, a.collection);
+    out.push(
+      <>বিদ্যুৎ, পানি ও বেতন — এই তিন নিয়মিত খাতেই গেছে <b>{money(fixed)}</b> টাকা, যা মোট জমার <b>{pct(fs)}</b>।{' '}
+        {fs >= 100
+          ? <>অর্থাৎ জমার পুরোটাই এই তিন খাতে শেষ; বিবিধ ও সভার খরচ ({money(rest)}) পুরোটাই ঘাটতি থেকে এসেছে।</>
+          : fs >= 90
+            ? <>বিবিধ ও সভার খরচের ({money(rest)}) জন্য জমার মাত্র {pct(100 - fs)} বাকি থাকে।</>
+            : <>জমার বাকি {pct(100 - fs)} থেকে বিবিধ ও সভার খরচ ({money(rest)}) চলেছে।</>}
+      </>
+    );
+  }
+
+  const live = a.months.filter((m) => !m.empty);
+  const neg = live.filter((m) => m.net < 0);
+  if (live.length) {
+    const worst = live.reduce((x, y) => (y.net < x.net ? y : x));
+    const best = live.reduce((x, y) => (y.net > x.net ? y : x));
+    out.push(
+      <>{U.bnDigits(live.length)} মাসের মধ্যে <b>{U.bnDigits(neg.length)} মাসে</b> ঐ মাসের জমা দিয়ে ঐ মাসের খরচ মেটেনি।
+        {worst.net < 0 && <> সবচেয়ে বড় ঘাটতি {mShort(worst.month)} ({money(-worst.net)})।</>}
+        {best.net > 0 && <> সবচেয়ে বড় উদ্বৃত্ত {mShort(best.month)} ({money(best.net)})।</>}
+      </>
+    );
+  }
+
+  if (a.demand.total > 0) {
+    const got = a.income.sc + a.income.shopRent;
+    const left = a.demand.total - a.opExpense;
+    out.push(
+      <>এই সময়ে ধার্য ছিল <b>{money(a.demand.total)}</b> টাকা (ফ্ল্যাট {money(a.demand.flats)} + দোকান ভাড়া {money(a.demand.shops)}); জমা পড়েছে তার <b>{pct(share(got, a.demand.total))}</b>। ধার্যের পুরোটা আদায় হলে খরচ মিটিয়ে{' '}
+        {left >= 0 ? <>{money(left)} টাকা উদ্বৃত্ত থাকত।</> : <>আরও {money(-left)} টাকা ঘাটতি থাকত।</>}
+      </>
+    );
+  }
+
+  if (a.outsideSupport > 0) {
+    const loanNet = a.income.loan - a.expense.repay;
+    out.push(
+      <>ঘাটতি মিটেছে
+        {loanNet > 0 && <> সদস্যদের ব্যক্তিগত তহবিল থেকে নেওয়া <b>{money(loanNet)}</b> টাকায় (ফেরত বাদে)</>}
+        {loanNet > 0 && a.income.fund > 0 && ' ও'}
+        {a.income.fund > 0 && <> ভবনের কমন ফান্ড থেকে নেওয়া <b>{money(a.income.fund)}</b> টাকায়</>}।
+        {loanNet > 0 && <> খতিয়ানের ভাষ্য অনুযায়ী ব্যক্তিগত তহবিলের টাকা পরবর্তীতে সমন্বয়যোগ্য।</>}
+      </>
+    );
+  }
+
+  const gaps = REGULAR.map((id) => cat(id)).filter((c) => c.missing.length);
+  if (gaps.length) {
+    out.push(
+      <>যেসব মাসে খতিয়ানে এন্ট্রি নেই —{' '}
+        {gaps.map((c, i) => (
+          <span key={c.id}>{i > 0 ? '; ' : ''}<b>{c.short}:</b> {c.missing.map(mShort).join(', ')}</span>
+        ))}
+        । এসব মাসের বিল পরের মাসে একসাথে দেওয়া হয়ে থাকতে পারে, অথবা এখনো বাকি বা খতিয়ানে তোলা হয়নি — তখন উপরের অঙ্ক বদলাবে।
+      </>
+    );
+  }
+  return out;
+}
+
+export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock, showDetail = true }) {
+  const n = a.count;
+  const range = `${mShort(a.fromMonth)} হতে ${mShort(a.toMonth)}`;
+  const gap = -a.net;
+  const obs = observations(a);
+  const loanNet = a.income.loan - a.expense.repay;
+  const cashDrop = a.openingCash - a.closingCash;
+  const detailCount = a.cats.reduce((t, c) => t + c.items.length, 0);
+  // দণ্ডের দৈর্ঘ্য সবচেয়ে বড় খাতের সাপেক্ষে — ছোট খাতগুলোর পার্থক্যও চোখে পড়ে
+  const maxShare = Math.max(1, ...a.cats.map((c) => c.shareOfExpense));
+
+  const sources = [
+    { id: 'sc', label: 'ফ্ল্যাট মালিকদের সার্ভিস চার্জ', amount: a.income.sc, demand: a.demand.flats },
+    { id: 'shopRent', label: 'দোকান ভাড়া', amount: a.income.shopRent, demand: a.demand.shops },
+    { id: 'shopElec', label: 'দোকান থেকে বিদ্যুৎ বিল আদায়', amount: a.income.shopElec, demand: null }
+  ];
+
+  return (
+    <>
+      {/* ---------------- ১ম পাতা: সারসংক্ষেপ ---------------- */}
+      <div className="shop-page is-first ea-page">
+        <Watermark logoSrc={LOGO_BASE64} opacity={0.1} />
+        {headBlock}
+
+        <div className="ea-caption">
+          সময়কাল: <b>{range}</b> ({U.bnDigits(n)} মাস) &nbsp;|&nbsp; উৎস: প্রতি মাসের আয়-ব্যয় খতিয়ান (সার্ভিস হিসাবায়ন সারসংক্ষেপ)
+        </div>
+
+        <div className="ea-kpis">
+          <div className="k">
+            <span>মোট জমা (ফ্ল্যাট + দোকান)</span>
+            <b className="amt-paid">{money(a.collection)}</b>
+            <small>মাসে গড়ে {money(a.collection / n)}</small>
+          </div>
+          <div className="k">
+            <span>মোট খরচ (৫ খাত)</span>
+            <b>{money(a.opExpense)}</b>
+            <small>মাসে গড়ে {money(a.opExpense / n)}</small>
+          </div>
+          <div className={`k ${gap > 0 ? 'is-bad' : 'is-good'}`}>
+            <span>{gap > 0 ? 'ঘাটতি (খরচ − জমা)' : 'উদ্বৃত্ত (জমা − খরচ)'}</span>
+            <b>{money(Math.abs(gap))}</b>
+            <small>মাসে গড়ে {money(Math.abs(gap) / n)}</small>
+          </div>
+          <div className="k">
+            <span>জমার প্রতি ১০০ টাকায় খরচ</span>
+            <b>{U.bnDigits(share(a.opExpense, a.collection).toFixed(1))} টাকা</b>
+            <small>{gap > 0 ? 'জমার চেয়ে খরচ বেশি' : 'জমার ভেতরেই খরচ'}</small>
+          </div>
+        </div>
+
+        <div className="shop-page-title">ক. জমা — কোন উৎস থেকে কত</div>
+        <table className="print-table tbl-ea">
+          <thead>
+            <tr>
+              <th style={{ textAlign: 'left' }}>জমার উৎস</th>
+              <th style={{ width: '15%' }}>এই সময়ে ধার্য</th>
+              <th className="th-paid" style={{ width: '15%' }}>জমা</th>
+              <th style={{ width: '13%' }}>ধার্যের কত %</th>
+              <th style={{ width: '13%' }}>মোট জমার %</th>
+              <th style={{ width: '13%' }}>মাসিক গড়</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sources.map((r) => (
+              <tr key={r.id}>
+                <td style={{ textAlign: 'left' }}>{r.label}</td>
+                <td style={{ textAlign: 'right' }}>{r.demand != null ? money(r.demand) : BLANK}</td>
+                <td className="col-paid" style={{ textAlign: 'right' }}>{money(r.amount)}</td>
+                <td style={{ textAlign: 'right' }}>{r.demand ? pct(share(r.amount, r.demand)) : BLANK}</td>
+                <td style={{ textAlign: 'right' }}>{pct(share(r.amount, a.collection))}</td>
+                <td style={{ textAlign: 'right' }}>{money(r.amount / n)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td style={{ textAlign: 'right' }}>মোট জমা</td>
+              <td style={{ textAlign: 'right' }}>{money(a.demand.total)}</td>
+              <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.collection)}</td>
+              <td style={{ textAlign: 'right' }}>{a.demand.total ? pct(share(a.income.sc + a.income.shopRent, a.demand.total)) : BLANK}</td>
+              <td style={{ textAlign: 'right' }}>{pct(100)}</td>
+              <td style={{ textAlign: 'right' }}>{money(a.collection / n)}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div className="shop-page-title">খ. খরচ — কোন খাতে কত</div>
+        <table className="print-table tbl-ea">
+          <thead>
+            <tr>
+              <th style={{ textAlign: 'left' }}>খরচের খাত</th>
+              <th style={{ width: '12%' }}>মোট খরচ</th>
+              <th style={{ width: '18%' }}>মোট খরচের %</th>
+              <th style={{ width: '10%' }}>জমার %</th>
+              <th style={{ width: '10%' }}>মাসিক গড়</th>
+              <th style={{ width: '17%' }}>সর্বোচ্চ (মাস)</th>
+              <th style={{ width: '8%' }}>কত মাসে</th>
+            </tr>
+          </thead>
+          <tbody>
+            {a.cats.map((c) => (
+              <tr key={c.id}>
+                <td style={{ textAlign: 'left' }}>
+                  <i className="ea-dot" style={{ background: c.color }} />
+                  <b>{c.label}</b>
+                </td>
+                <td style={{ textAlign: 'right', fontWeight: 700 }}>{money(c.total)}</td>
+                <td>
+                  <div className="ea-bar">
+                    <span className="v">{pct(c.shareOfExpense)}</span>
+                    <span className="t"><i style={{ width: `${(c.shareOfExpense / maxShare) * 100}%`, background: c.color }} /></span>
+                  </div>
+                </td>
+                <td style={{ textAlign: 'right' }}>{pct(c.shareOfCollection)}</td>
+                <td style={{ textAlign: 'right' }}>{money(c.avg)}</td>
+                <td style={{ textAlign: 'right' }}>
+                  {c.max ? <>{money(c.max.amount)} <span className="ea-sub">({mShort(c.max.month)})</span></> : BLANK}
+                </td>
+                <td style={{ textAlign: 'center' }}>{U.bnDigits(c.paidCount)}/{U.bnDigits(n)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td style={{ textAlign: 'right' }}>মোট খরচ</td>
+              <td style={{ textAlign: 'right' }}>{money(a.opExpense)}</td>
+              <td style={{ textAlign: 'left' }}>{pct(100)}</td>
+              <td style={{ textAlign: 'right' }}>
+                <span className={gap > 0 ? 'due-amount' : undefined}>{pct(share(a.opExpense, a.collection))}</span>
+              </td>
+              <td style={{ textAlign: 'right' }}>{money(a.opExpense / n)}</td>
+              <td colSpan={2}></td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div className="shop-page-title">গ. {gap > 0 ? 'ঘাটতি কোথা থেকে মিটল' : 'উদ্বৃত্ত কোথায় গেল'} — ক্যাশের হিসাব</div>
+        <table className="print-table tbl-ea tbl-ea-cash">
+          <thead>
+            <tr>
+              <th style={{ textAlign: 'left' }}>বিবরণ</th>
+              <th className="th-paid" style={{ width: '18%' }}>এসেছে (+)</th>
+              <th className="th-due" style={{ width: '18%' }}>গেছে (−)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style={{ textAlign: 'left' }}>শুরুর ক্যাশ — {mShort(U.addMonths(a.fromMonth, -1))} এর হিসাব থেকে আনা</td>
+              <td className="col-paid" style={{ textAlign: 'right' }}>{a.openingCash >= 0 ? money(a.openingCash) : ''}</td>
+              <td style={{ textAlign: 'right' }}>{a.openingCash < 0 ? money(-a.openingCash) : ''}</td>
+            </tr>
+            <tr>
+              <td style={{ textAlign: 'left' }}>মোট জমা (ক)</td>
+              <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.collection)}</td>
+              <td></td>
+            </tr>
+            {a.income.other > 0 && (
+              <tr>
+                <td style={{ textAlign: 'left' }}>
+                  অন্যান্য আয় <span className="ea-sub">({a.others.filter((o) => o.kind === 'other').map((o) => o.text).join(', ')})</span>
+                </td>
+                <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.income.other)}</td>
+                <td></td>
+              </tr>
+            )}
+            {a.income.loan > 0 && (
+              <tr>
+                <td style={{ textAlign: 'left' }}>সদস্যদের ব্যক্তিগত তহবিল থেকে প্রদান <span className="ea-sub">(পরবর্তীতে সমন্বয়যোগ্য)</span></td>
+                <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.income.loan)}</td>
+                <td></td>
+              </tr>
+            )}
+            {a.income.fund > 0 && (
+              <tr>
+                <td style={{ textAlign: 'left' }}>ভবনের কমন ফান্ড থেকে গ্রহণ</td>
+                <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.income.fund)}</td>
+                <td></td>
+              </tr>
+            )}
+            <tr>
+              <td style={{ textAlign: 'left' }}>মোট খরচ (খ)</td>
+              <td></td>
+              <td style={{ textAlign: 'right' }}>{money(a.opExpense)}</td>
+            </tr>
+            {a.expense.repay > 0 && (
+              <tr>
+                <td style={{ textAlign: 'left' }}>ব্যক্তিগত তহবিলে ফেরত</td>
+                <td></td>
+                <td style={{ textAlign: 'right' }}>{money(a.expense.repay)}</td>
+              </tr>
+            )}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td style={{ textAlign: 'right' }}>সময়কাল শেষে হাতে ক্যাশ ({mShort(a.toMonth)})</td>
+              <td colSpan={2} style={{ textAlign: 'center' }}>
+                <span className={a.closingCash < 0 ? 'due-amount' : undefined}>
+                  {a.closingCash < 0 ? `ঘাটতি ${money(-a.closingCash)}` : money(a.closingCash)}
+                </span>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+        <div className="ea-foot-note">
+          {gap > 0 && (
+            <>ঘাটতি {money(gap)} ={' '}
+              {[
+                loanNet > 0 && `ব্যক্তিগত তহবিল ${money(loanNet)}`,
+                a.income.fund > 0 && `কমন ফান্ড ${money(a.income.fund)}`,
+                a.income.other > 0 && `অন্যান্য আয় ${money(a.income.other)}`,
+                cashDrop !== 0 && `ক্যাশ ${cashDrop > 0 ? 'কমেছে' : 'বেড়েছে'} ${money(Math.abs(cashDrop))}`
+              ].filter(Boolean).join(' + ')}।{' '}
+            </>
+          )}
+          {(a.income.deposit > 0 || a.expense['deposit-refund'] > 0) && (
+            <>দোকানের জামানত (গ্রহণ {money(a.income.deposit)}, ফেরত {money(a.expense['deposit-refund'])}) এই হিসাবে ধরা হয়নি — এটি ভাড়াটিয়ার ফেরতযোগ্য আমানত, আয় বা খরচ নয়।</>
+          )}
+        </div>
+
+        <div className="shop-page-title">ঘ. মূল পর্যবেক্ষণ</div>
+        <ol className="ea-obs">
+          {obs.map((o, i) => <li key={i}>{o}</li>)}
+        </ol>
+
+        <div className="print-foot">
+          {range} ({U.bnDigits(n)} মাস) &nbsp;|&nbsp; পাতা ১ &nbsp;|&nbsp; নীলকণ্ঠ ফ্ল্যাট মালিক সমিতি সার্ভিস চার্জ সফটওয়্যার দ্বারা প্রস্তুত
+        </div>
+      </div>
+
+      {/* ---------------- ২য় পাতা: মাসওয়ারি ছক ---------------- */}
+      <div className="shop-page ea-page">
+        <Watermark logoSrc={LOGO_BASE64} opacity={0.1} />
+        <div className="shop-page-title">ঙ. মাসওয়ারি জমা ও খাতওয়ারি খরচ — {range}</div>
+        <table className={`print-table tbl-ea tbl-ea-months${n > 26 ? ' is-dense' : ''}`}>
+          <thead>
+            <tr>
+              <th rowSpan={2} style={{ textAlign: 'left', width: '13%' }}>খতিয়ানের মাস</th>
+              <th colSpan={3} className="th-paid grp">জমা</th>
+              <th colSpan={6} className="grp">খরচ</th>
+              <th rowSpan={2} className="grp" style={{ width: '10%' }}>উদ্বৃত্ত /<br />(ঘাটতি)</th>
+            </tr>
+            <tr>
+              <th className="th-paid grp">সার্ভিস<br />চার্জ</th>
+              <th className="th-paid">দোকান</th>
+              <th className="th-paid">মোট জমা</th>
+              {a.cats.map((c, i) => (
+                <th key={c.id} className={i === 0 ? 'grp' : undefined}>{c.short}</th>
+              ))}
+              <th>মোট খরচ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {a.months.map((m) => (
+              <tr key={m.month} className={m.empty ? 'is-empty' : undefined}>
+                <td style={{ textAlign: 'left' }}><b>{mShort(m.month)}</b></td>
+                <td className="col-paid grp" style={{ textAlign: 'right' }}>{m.income.sc ? money(m.income.sc) : BLANK}</td>
+                <td className="col-paid" style={{ textAlign: 'right' }}>
+                  {m.income.shopRent + m.income.shopElec ? money(m.income.shopRent + m.income.shopElec) : BLANK}
+                </td>
+                <td className="col-paid" style={{ textAlign: 'right', fontWeight: 700 }}>{money(m.collection)}</td>
+                {a.cats.map((c, i) => (
+                  <td key={c.id} className={i === 0 ? 'grp' : undefined} style={{ textAlign: 'right' }}>
+                    {m.expense[c.id] ? money(m.expense[c.id]) : REGULAR.includes(c.id) ? MISSING : BLANK}
+                  </td>
+                ))}
+                <td style={{ textAlign: 'right', fontWeight: 700 }}>{money(m.opExpense)}</td>
+                <td className="grp" style={{ textAlign: 'right', fontWeight: 700 }}>
+                  {m.net < 0
+                    ? <span className="due-amount">({money(-m.net)})</span>
+                    : <span style={{ color: '#15803d' }}>{money(m.net)}</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td style={{ textAlign: 'left' }}>মোট ({U.bnDigits(n)} মাস)</td>
+              <td className="col-paid grp" style={{ textAlign: 'right' }}>{money(a.income.sc)}</td>
+              <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.income.shopRent + a.income.shopElec)}</td>
+              <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.collection)}</td>
+              {a.cats.map((c, i) => (
+                <td key={c.id} className={i === 0 ? 'grp' : undefined} style={{ textAlign: 'right' }}>{money(c.total)}</td>
+              ))}
+              <td style={{ textAlign: 'right' }}>{money(a.opExpense)}</td>
+              <td className="grp" style={{ textAlign: 'right' }}>
+                {a.net < 0 ? <span className="due-amount">({money(-a.net)})</span> : money(a.net)}
+              </td>
+            </tr>
+            <tr className="sub">
+              <td style={{ textAlign: 'left' }}>মাসিক গড়</td>
+              <td className="col-paid grp" style={{ textAlign: 'right' }}>{money(a.income.sc / n)}</td>
+              <td className="col-paid" style={{ textAlign: 'right' }}>{money((a.income.shopRent + a.income.shopElec) / n)}</td>
+              <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.collection / n)}</td>
+              {a.cats.map((c, i) => (
+                <td key={c.id} className={i === 0 ? 'grp' : undefined} style={{ textAlign: 'right' }}>{money(c.avg)}</td>
+              ))}
+              <td style={{ textAlign: 'right' }}>{money(a.opExpense / n)}</td>
+              <td className="grp" style={{ textAlign: 'right' }}>
+                {a.net < 0 ? <span className="due-amount">({money(-a.net / n)})</span> : money(a.net / n)}
+              </td>
+            </tr>
+            <tr className="sub">
+              <td style={{ textAlign: 'left' }}>মোট জমার %</td>
+              <td className="col-paid grp" style={{ textAlign: 'right' }}>{pct(share(a.income.sc, a.collection))}</td>
+              <td className="col-paid" style={{ textAlign: 'right' }}>{pct(share(a.income.shopRent + a.income.shopElec, a.collection))}</td>
+              <td className="col-paid" style={{ textAlign: 'right' }}>{pct(100)}</td>
+              {a.cats.map((c, i) => (
+                <td key={c.id} className={i === 0 ? 'grp' : undefined} style={{ textAlign: 'right' }}>{pct(c.shareOfCollection)}</td>
+              ))}
+              <td style={{ textAlign: 'right' }}>{pct(share(a.opExpense, a.collection))}</td>
+              <td className="grp" style={{ textAlign: 'right' }}>{pct(share(Math.abs(a.net), a.collection))}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div className="print-note print-note-sm">
+          <span className="print-note-tag">বি.দ্র.</span>
+          <span>
+            সব অঙ্ক খতিয়ানের মাস অনুযায়ী — যে মাসের খতিয়ানে টাকা জমা বা খরচ দেখানো হয়েছে; বিদ্যুৎ ও পানির বিল সাধারণত আগের মাসের বিল,
+            পরের মাসের খতিয়ানে পরিশোধ। "দোকান" = দোকান ভাড়া ও দোকান থেকে আদায় করা বিদ্যুৎ বিল। লাল "-" মানে ঐ মাসের খতিয়ানে খাতটির এন্ট্রি নেই।
+            আগের মাসের ক্যাশ টেনে আনা, ব্যক্তিগত তহবিলের লেনদেন, কমন ফান্ড থেকে গ্রহণ ও দোকানের জামানত জমা বা খরচের খাতে ধরা হয়নি (১ম পাতার "গ" দেখুন)।
+            খাত ঠিক করা হয়েছে খতিয়ানের সারির লেখা দেখে; একই লাইনে সভা ও অন্য খরচ একসাথে লেখা থাকলে পুরোটা সভার খাতে।
+            {a.cats.find((c) => c.id === 'wasa').items.some((x) => /মিটার/.test(x.text)) && (
+              <> পানির বিলের খাতে WASA-র নতুন মিটার ক্রয়ের {money(a.cats.find((c) => c.id === 'wasa').items.filter((x) => /মিটার/.test(x.text)).reduce((t, x) => t + x.amount, 0))} টাকাও আছে।</>
+            )}
+          </span>
+        </div>
+
+        {signsBlock}
+
+        <div className="print-foot">
+          {range} ({U.bnDigits(n)} মাস) &nbsp;|&nbsp; পাতা ২{showDetail ? ' (এরপর সংযুক্তি)' : ''} &nbsp;|&nbsp; নীলকণ্ঠ ফ্ল্যাট মালিক সমিতি সার্ভিস চার্জ সফটওয়্যার দ্বারা প্রস্তুত
+        </div>
+        {footerLinkBlock}
+      </div>
+
+      {/* ---------------- সংযুক্তি: খাতওয়ারি বিস্তারিত ---------------- */}
+      {showDetail && (
+        <div className="shop-page ea-page ea-annex">
+          <div className="shop-page-title">
+            সংযুক্তি — খাতওয়ারি খরচের বিস্তারিত তালিকা ({range}) — মোট {U.bnDigits(detailCount)}টি এন্ট্রি
+          </div>
+          <table className="print-table tbl-ea tbl-ea-detail">
+            <thead>
+              <tr>
+                <th style={{ width: '6%' }}>ক্রম</th>
+                <th style={{ width: '14%', textAlign: 'left' }}>খতিয়ানের মাস</th>
+                <th style={{ textAlign: 'left' }}>বিবরণ (খতিয়ানে যেমন লেখা)</th>
+                <th style={{ width: '13%' }}>টাকা</th>
+              </tr>
+            </thead>
+            {a.cats.map((c, ci) => (
+              <tbody key={c.id}>
+                <tr className="cat-row">
+                  <td colSpan={3} style={{ textAlign: 'left' }}>
+                    <i className="ea-dot" style={{ background: c.color }} />
+                    {U.bnDigits(ci + 1)}. {c.label} — {U.bnDigits(c.items.length)}টি এন্ট্রি
+                  </td>
+                  <td style={{ textAlign: 'right' }}>{money(c.total)}</td>
+                </tr>
+                {c.items.map((it, i) => (
+                  <tr key={i}>
+                    <td style={{ textAlign: 'center' }}>{U.bnDigits(i + 1)}</td>
+                    <td style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>{mShort(it.month)}</td>
+                    <td style={{ textAlign: 'left' }}>
+                      {it.text}
+                      {/* বেতনের উপ-লাইনে কেবল "JUNE-26 = ১২,০০০/-" জাতীয় লেখা থাকলে সারির শিরোনাম প্রসঙ্গ দেয় */}
+                      {it.title && c.id === 'salary' && !/বেতন/.test(it.text) && <span className="ea-sub"> — {it.title}</span>}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>{money(it.amount)}</td>
+                  </tr>
+                ))}
+                {!c.items.length && (
+                  <tr><td colSpan={4} style={{ textAlign: 'center', color: '#64748b' }}>এই সময়ে কোনো এন্ট্রি নেই</td></tr>
+                )}
+              </tbody>
+            ))}
+            <tbody>
+              <tr className="total-row">
+                <td colSpan={3} style={{ textAlign: 'right' }}>মোট খরচ</td>
+                <td style={{ textAlign: 'right' }}>{money(a.opExpense)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
