@@ -262,8 +262,10 @@ export function ReportView({
   for (let i = U.monthIndex(ANALYSIS_FIRST_MONTH); i <= U.monthIndex(analysisTo); i += 1) {
     analysisFromOptions.push(U.indexToMonth(i));
   }
-  const analysis =
-    reportType === 'expense-analysis' ? expenseAnalysis(data, analysisFromEff, analysisTo) : null;
+  // আয়-ব্যয় হিসাবায়নের দুই ভাগ — মাসিক হিসাব (cashbook) ও খাতওয়ারি বিশ্লেষণ
+  const isCashSection = reportType === 'cashbook' || reportType === 'expense-analysis';
+  // মাসিক পাতাতেও লাগে — উপরের ট্যাবে মোট জমা ও খরচ দেখানোর জন্য
+  const analysis = isCashSection ? expenseAnalysis(data, analysisFromEff, analysisTo) : null;
   const analysisRange = `${U.monthLabelShort(analysisFromEff)} হতে ${U.monthLabelShort(analysisTo)}`;
 
   const { rows, totals } = Calc.summary(data, selectedMonth);
@@ -792,7 +794,7 @@ export function ReportView({
           </button>
           <button
             onClick={() => setReportType('cashbook')}
-            className={`btn btn-sm ${reportType === 'cashbook' ? 'btn-primary' : 'btn-outline'}`}
+            className={`btn btn-sm ${isCashSection ? 'btn-primary' : 'btn-outline'}`}
           >
             আয়-ব্যয় হিসাবায়ন
           </button>
@@ -820,47 +822,6 @@ export function ReportView({
           >
             <Store size={14} /> দোকানভিত্তিক খতিয়ান
           </button>
-          <button
-            onClick={() => setReportType('expense-analysis')}
-            className={`btn btn-sm ${reportType === 'expense-analysis' ? 'btn-primary' : 'btn-outline'}`}
-          >
-            <PieChart size={14} /> জমা ও খরচ বিশ্লেষণ
-          </button>
-
-          {/* বিশ্লেষণ কোন মাস থেকে — শেষ মাস ডান পাশের মাস-বাছাই থেকে আসে */}
-          {reportType === 'expense-analysis' && analysis && (
-            <>
-              <div className="ledger-flat-picker">
-                <span className="picker-icon" aria-hidden="true">
-                  <PieChart size={15} />
-                </span>
-                <label htmlFor="analysis-from">শুরুর মাস</label>
-                <div className="picker-select">
-                  <select
-                    id="analysis-from"
-                    value={analysisFromEff}
-                    onChange={(e) => setAnalysisFrom(e.target.value)}
-                  >
-                    {analysisFromOptions.map((m) => (
-                      <option key={m} value={m}>{U.monthLabel(m)} হতে</option>
-                    ))}
-                  </select>
-                  <ChevronDown size={15} className="picker-chevron" aria-hidden="true" />
-                </div>
-                <span className="picker-count" title={`${U.monthLabel(analysisTo)} পর্যন্ত মোট মাস`}>
-                  {U.bnDigits(analysis.count)} মাস
-                </span>
-              </div>
-              <label className="ea-detail-toggle" title="প্রতিটি খরচের খাতওয়ারি তালিকা রিপোর্টের শেষে যোগ হয়">
-                <input
-                  type="checkbox"
-                  checked={analysisDetail}
-                  onChange={(e) => setAnalysisDetail(e.target.checked)}
-                />
-                বিস্তারিত তালিকাসহ
-              </label>
-            </>
-          )}
 
           {/* দোকান বাছাই — ফ্ল্যাট লেজারের ঘরটির মতোই, বোতামের গায়ে */}
           {reportType === 'shop-ledger' && (
@@ -963,6 +924,76 @@ export function ReportView({
           </button>
         </div>
       </div>
+
+      {/* আয়-ব্যয় হিসাবায়নের দুই ভাগ — (১) ঐ মাসের আয়-ব্যয় হিসাব, (২) শুরু থেকে
+          ঐ মাস পর্যন্ত জমা ও খাতওয়ারি খরচ বিশ্লেষণ। "আয়-ব্যয় হিসাবায়ন" খুললেই
+          (ভিউ মোডে ও QR স্ক্যান করে এলেও) দুটিই চোখের সামনে থাকে। */}
+      {isCashSection && (
+        <div className="card no-print cash-subnav">
+          <div className="cs-tabs" role="tablist" aria-label="আয়-ব্যয় হিসাবায়ন">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reportType === 'cashbook'}
+              className={`cs-tab${reportType === 'cashbook' ? ' active' : ''}`}
+              onClick={() => setReportType('cashbook')}
+            >
+              <span className="t"><FileText size={15} /> মাসিক আয়-ব্যয় হিসাব</span>
+              <small>{monthShort} মাসের জমা ও খরচ</small>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reportType === 'expense-analysis'}
+              className={`cs-tab${reportType === 'expense-analysis' ? ' active' : ''}`}
+              onClick={() => setReportType('expense-analysis')}
+            >
+              <span className="t"><PieChart size={15} /> জমা ও খাতওয়ারি খরচ বিশ্লেষণ</span>
+              <small>
+                {analysisRange}
+                {analysis && (
+                  <> · জমা {U.bnNumber(analysis.collection)} · খরচ {U.bnNumber(analysis.opExpense)}</>
+                )}
+              </small>
+            </button>
+          </div>
+
+          {/* বিশ্লেষণ কোন মাস থেকে — শেষ মাস উপরের মাস-বাছাই থেকে আসে */}
+          {reportType === 'expense-analysis' && analysis && (
+            <div className="cs-options">
+              <div className="ledger-flat-picker">
+                <span className="picker-icon" aria-hidden="true">
+                  <PieChart size={15} />
+                </span>
+                <label htmlFor="analysis-from">শুরুর মাস</label>
+                <div className="picker-select">
+                  <select
+                    id="analysis-from"
+                    value={analysisFromEff}
+                    onChange={(e) => setAnalysisFrom(e.target.value)}
+                  >
+                    {analysisFromOptions.map((m) => (
+                      <option key={m} value={m}>{U.monthLabel(m)} হতে</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={15} className="picker-chevron" aria-hidden="true" />
+                </div>
+                <span className="picker-count" title={`${U.monthLabel(analysisTo)} পর্যন্ত মোট মাস`}>
+                  {U.bnDigits(analysis.count)} মাস
+                </span>
+              </div>
+              <label className="ea-detail-toggle" title="প্রতিটি খরচের খাতওয়ারি তালিকা রিপোর্টের শেষে যোগ হয়">
+                <input
+                  type="checkbox"
+                  checked={analysisDetail}
+                  onChange={(e) => setAnalysisDetail(e.target.checked)}
+                />
+                বিস্তারিত তালিকাসহ
+              </label>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* মাসভিত্তিক বকেয়া লিস্ট — কোন কোন ফ্ল্যাট ছাপা হবে তার বাছাই-ঘর।
           বকেয়া পাতা থেকে বাছাই করে এলে সেটিই বসে থাকে; এখানেও যোগ-বাদ

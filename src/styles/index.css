@@ -3917,3 +3917,50 @@ table.tbl-ea-detail tr.total-row > td {
 @media screen and (max-width: 700px) {
   .ea-kpis { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* আয়-ব্যয় হিসাবায়নের দুই ভাগের ট্যাব — মাসিক হিসাব | খাতওয়ারি বিশ্লেষণ */
+.cash-subnav {
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.cash-subnav .cs-tabs { display: flex; flex-wrap: wrap; gap: 10px; flex: 1 1 auto; }
+.cash-subnav .cs-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 230px;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid #cbd5e1;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), background 0.15s var(--ease);
+}
+.cash-subnav .cs-tab:hover { border-color: var(--primary); box-shadow: var(--shadow-sm); }
+.cash-subnav .cs-tab .t {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #334155;
+}
+.cash-subnav .cs-tab small { font-size: 11.5px; color: #64748b; font-variant-numeric: tabular-nums; }
+.cash-subnav .cs-tab.active {
+  border-color: var(--primary);
+  border-left-color: var(--primary);
+  background: #eff6ff;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.cash-subnav .cs-tab.active .t { color: var(--primary-dark); }
+.cash-subnav .cs-options { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+@media screen and (max-width: 700px) {
+  .cash-subnav .cs-tab { min-width: 0; flex: 1 1 100%; }
+}
