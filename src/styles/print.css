@@ -487,6 +487,15 @@
     line-height: 1.35 !important;
   }
 
+  /* একজনই স্বাক্ষরকারী — ডান পাশে, স্বাভাবিক প্রস্থে (index.css এর মতোই) */
+  .print-signs.is-single {
+    justify-content: flex-end !important;
+  }
+
+  .print-signs.is-single .s {
+    flex: 0 0 26% !important;
+  }
+
   .print-signs .s .nm {
     font-size: 12px !important;
   }

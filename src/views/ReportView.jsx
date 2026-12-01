@@ -307,6 +307,9 @@ export function ReportView({
   const cashPeriodShort = cashPeriodFrom
     ? `${U.monthLabelShort(cashPeriodFrom)} হতে ${monthShort}`
     : monthShort;
+  // ঐ হিসাবে আলাদা স্বাক্ষরকারী ঠিক করা থাকলে তাঁরাই, নইলে সেটিংসের (বর্তমান কমিটি)
+  const cashPeriodSigns = Calc.ledgerPeriodSignatories(selectedMonth);
+  const cashSigns = cashPeriodSigns || s.signatories || [];
   // Legal পাতায় ১৩px হরফে ~৩৭ সারি পর্যন্ত ধরে। ৩৬-এর বেশি হলে
   // আপনা-আপনি ছোট মাপে নেমে আসে, যাতে ছাপা সবসময় এক পাতায় থাকে।
   const cashRowCount = cashStageRows
@@ -1239,14 +1242,20 @@ export function ReportView({
               </div>
             ) : null}
 
-            <div className="print-signs" style={{ marginTop: '26px' }}>
-              {(s.signatories || []).map((sig) => (
+            {/* একত্রিত সারসংক্ষেপে আলাদা স্বাক্ষরকারী (কেবল বিমল চক্রবর্তী) — তিনি
+                বর্তমান কমিটির তালিকার কেউ নন, তাই নিচে কমিটির নাম বসে না; একজনের
+                ঘরটি ডান পাশে বসে (is-single), নইলে পুরো প্রস্থ জুড়ে ছড়িয়ে যেত */}
+            <div
+              className={`print-signs${cashSigns.length === 1 ? ' is-single' : ''}`}
+              style={{ marginTop: '26px' }}
+            >
+              {cashSigns.map((sig) => (
                 <div key={sig.id} className="s">
                   <div className="line"></div>
                   <div className="sd">স্বাক্ষরিত/-</div>
                   <div className="nm">{sig.name}</div>
-                  <div className="dg">{sig.designation}</div>
-                  <div className="dg">{s.committeeName}</div>
+                  {sig.designation && <div className="dg">{sig.designation}</div>}
+                  {!cashPeriodSigns && <div className="dg">{s.committeeName}</div>}
                 </div>
               ))}
             </div>
