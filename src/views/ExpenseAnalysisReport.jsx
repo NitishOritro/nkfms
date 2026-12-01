@@ -489,11 +489,23 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
                 {!c.items.length && (
                   <tr><td colSpan={4} style={{ textAlign: 'center', color: '#64748b' }}>এই সময়ে কোনো এন্ট্রি নেই</td></tr>
                 )}
+                {/* খাতের নিজের যোগফল — এন্ট্রিগুলোর ঠিক নিচে। এটি না থাকলে শেষ খাতের
+                    এন্ট্রির পরেই সর্বমোটের সারি পড়ে, আর সেটিকেই ঐ খাতের মোট মনে হয় */}
+                {c.items.length > 0 && (
+                  <tr className="sub-row">
+                    <td colSpan={3} style={{ textAlign: 'right' }}>
+                      {U.bnDigits(ci + 1)}. {c.label} — {U.bnDigits(c.items.length)}টি এন্ট্রির মোট
+                    </td>
+                    <td style={{ textAlign: 'right' }}>{money(c.total)}</td>
+                  </tr>
+                )}
               </tbody>
             ))}
             <tbody>
               <tr className="total-row">
-                <td colSpan={3} style={{ textAlign: 'right' }}>মোট খরচ</td>
+                <td colSpan={3} style={{ textAlign: 'right' }}>
+                  সর্বমোট খরচ — {U.bnDigits(a.cats.length)}টি খাত, {U.bnDigits(detailCount)}টি এন্ট্রি
+                </td>
                 <td style={{ textAlign: 'right' }}>{money(a.opExpense)}</td>
               </tr>
             </tbody>

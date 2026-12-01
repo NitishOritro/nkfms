@@ -1052,9 +1052,23 @@
   }
   /* খাতের শিরোনাম-সারি পাতার একদম নিচে একা পড়ে থাকবে না */
   table.tbl-ea-detail tr.cat-row { break-after: avoid !important; page-break-after: avoid !important; }
+  /* খাতের যোগফল — শেষ এন্ট্রির সাথেই থাকবে, পরের পাতার মাথায় একা নয় */
+  table.tbl-ea-detail tr.sub-row { break-before: avoid !important; page-break-before: avoid !important; }
+  table.tbl-ea-detail tr.sub-row > td {
+    font-weight: 700 !important;
+    background: #f1f5f9 !important;
+    border-top: 1.25px solid #000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   table.tbl-ea-detail tr.total-row > td {
     font-weight: 700 !important;
-    border-top: 1.25px solid #000 !important;
+    font-size: 10.5px !important;
+    background: #cbd5e1 !important;
+    border-top: 2.5px solid #000 !important;
+    border-bottom: 1.25px solid #000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   /* ছকের শিরোনাম প্রতি পাতায়, কিন্তু মোটের সারি কেবল শেষে */
   table.tbl-ea-detail thead { display: table-header-group !important; }

@@ -3904,10 +3904,19 @@ table.tbl-ea-detail tr.cat-row > td {
   border-top: 1.25px solid #0f172a;
   border-bottom: 1.25px solid #0f172a;
 }
+/* খাতের নিজের যোগফল — ঐ খাতের এন্ট্রিগুলোর ঠিক নিচে */
+table.tbl-ea-detail tr.sub-row > td {
+  font-weight: 700;
+  background: #f1f5f9 !important;
+  border-top: 1.25px solid #0f172a;
+}
+/* সর্বমোট — সব খাত মিলিয়ে; খাতের যোগফল থেকে আলাদা চেনাতে গাঢ় ও মোটা রেখা */
 table.tbl-ea-detail tr.total-row > td {
   font-weight: 700;
-  background: rgba(243, 245, 249, 0.9) !important;
-  border-top: 1.25px solid #0f172a;
+  font-size: 11.5px;
+  background: #cbd5e1 !important;
+  border-top: 2.5px solid #0f172a;
+  border-bottom: 1.25px solid #0f172a;
 }
 
 /* টুলবারে "বিস্তারিত তালিকাসহ" টিক-ঘর */
