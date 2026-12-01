@@ -132,7 +132,7 @@ export function DefaultersView({ onOpenSelectivePrint, onOpenDuesList }) {
                 {paginatedStatuses.map((s, idx) => {
                   const isDefaulter = s.due > 0;
                   const isSelected = selectedIds.includes(s.flat.id);
-                  const eqMonths = s.monthRate > 0 ? Math.round(s.due / s.monthRate) : 0;
+                  const eqMonths = Calc.dueMonthsEquivalent(data.settings, s.flat, selectedMonth, s.due);
 
                   return (
                     <tr

@@ -497,7 +497,7 @@ export function SingleFlatEntryView({ onOpenLedger }) {
           </div>
           <div className="metric-sub">
             {due > 0
-              ? `${U.bnDigits(Math.round(due / (Calc.rateForMonth(data.settings, '2026-08', currentFlat) || 1500)))} মাসের সমতুল্য বাকি`
+              ? `${U.bnDigits(Calc.dueMonthsEquivalent(data.settings, currentFlat, allMonths[allMonths.length - 1], due))} মাসের সমতুল্য বাকি`
               : advance > 0
               ? 'অগ্রীম টাকা জমা আছে'
               : 'কোনো বকেয়া নেই'}

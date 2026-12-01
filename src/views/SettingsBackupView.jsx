@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import * as U from '../utils/format';
-import { Settings, Download, Upload, AlertTriangle, Save, RefreshCw, Eye } from 'lucide-react';
+import * as Calc from '../utils/calc';
+import { Settings, Download, Upload, AlertTriangle, Save, RefreshCw, Eye, Plus, Trash2 } from 'lucide-react';
 
 export function SettingsBackupView() {
   const { data, updateSettings, exportBackupJson, importBackupJson, resetToDefault } = useData();
@@ -15,13 +16,67 @@ export function SettingsBackupView() {
     startMonth: data.settings.startMonth || '2024-08'
   });
 
+  // সার্ভিস চার্জের হার — কোন মাস থেকে কত। সভার সিদ্ধান্তে হার বদলালে এখানে
+  // নতুন সারি যোগ করলেই সেই মাস থেকে সবার ধার্য নতুন হারে হিসাব হয়; আগের
+  // মাসগুলোর ধার্য ও বকেয়া অপরিবর্তিত থাকে।
+  const [rateRows, setRateRows] = useState(() =>
+    Calc.rateHistory(data.settings).map((h) => ({ fromMonth: h.fromMonth, rate: String(h.rate), note: h.note }))
+  );
+  const [rateError, setRateError] = useState('');
+  const setRateRow = (i, patch) => {
+    setRateRows((rows) => rows.map((r, x) => (x === i ? { ...r, ...patch } : r)));
+    setRateError('');
+  };
+  const addRateRow = () => {
+    setRateRows((rows) => [...rows, { fromMonth: U.currentMonth(), rate: '', note: '' }]);
+    setRateError('');
+  };
+  const removeRateRow = (i) => {
+    setRateRows((rows) => rows.filter((_, x) => x !== i));
+    setRateError('');
+  };
+  // চলতি মাসে কোন হার পড়বে — সেভের আগেই দেখে নেওয়ার জন্য
+  const rateNow = (() => {
+    const valid = rateRows
+      .filter((r) => /^\d{4}-\d{2}$/.test(r.fromMonth) && Number(r.rate) > 0)
+      .sort((a, b) => U.monthIndex(a.fromMonth) - U.monthIndex(b.fromMonth));
+    let rate = valid.length ? 0 : Number(settingsForm.monthlyRate) || 0;
+    valid.forEach((r) => {
+      if (U.monthIndex(r.fromMonth) <= U.monthIndex(U.currentMonth())) rate = Number(r.rate);
+    });
+    return rate;
+  })();
+
   const handleSaveSettings = (e) => {
     e.preventDefault();
     if (isReadOnly) return;
+    if (rateRows.some((r) => !/^\d{4}-\d{2}$/.test(r.fromMonth))) {
+      setRateError('হারের প্রতিটি সারিতে "কোন মাস থেকে" বাছুন।');
+      return;
+    }
+    if (rateRows.some((r) => !(Number(r.rate) > 0))) {
+      setRateError('হারের প্রতিটি সারিতে টাকার অঙ্ক লিখুন (০ এর বেশি)।');
+      return;
+    }
+    if (new Set(rateRows.map((r) => r.fromMonth)).size !== rateRows.length) {
+      setRateError('একই মাস দুই সারিতে আছে — একটি রাখুন।');
+      return;
+    }
+    const history = rateRows
+      .slice()
+      .sort((a, b) => U.monthIndex(a.fromMonth) - U.monthIndex(b.fromMonth))
+      .map((r) => {
+        const row = { fromMonth: r.fromMonth, rate: Number(r.rate) };
+        if ((r.note || '').trim()) row.note = r.note.trim();
+        return row;
+      });
+    setRateError('');
     updateSettings({
       societyName: settingsForm.societyName,
       committeeName: settingsForm.committeeName,
-      monthlyRate: Number(settingsForm.monthlyRate),
+      // ছকে সারি থাকলে ভিত্তি-হার = প্রথম সারির হার (ছকের আগের মাস থাকলে সেখানে লাগে)
+      monthlyRate: history.length ? history[0].rate : Number(settingsForm.monthlyRate),
+      rateHistory: history,
       startMonth: settingsForm.startMonth
     });
   };
@@ -103,6 +158,8 @@ export function SettingsBackupView() {
                 />
               </div>
 
+              {/* হারের ছকে কোনো সারি না থাকলেই কেবল এই একক হার কাজ করে */}
+              {rateRows.length === 0 && (
               <div className="form-group">
                 <label className="form-label">ডিফল্ট মাসিক সার্ভিস চার্জ (টাকা):</label>
                 <input
@@ -114,6 +171,61 @@ export function SettingsBackupView() {
                   onChange={(e) => setSettingsForm({ ...settingsForm, monthlyRate: e.target.value })}
                   required
                 />
+              </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label">মাসিক সার্ভিস চার্জের হার — কোন মাস থেকে কত:</label>
+                <div className="rate-history">
+                  {rateRows.map((r, i) => (
+                    <div className="rh-row" key={i}>
+                      <input
+                        type="month"
+                        disabled={isReadOnly}
+                        className="form-input rh-month"
+                        value={r.fromMonth}
+                        onChange={(e) => setRateRow(i, { fromMonth: e.target.value })}
+                        title="কোন মাস থেকে এই হার"
+                      />
+                      <span className="rh-sep">হতে</span>
+                      <input
+                        type="number"
+                        min="0"
+                        disabled={isReadOnly}
+                        className="form-input rh-rate"
+                        placeholder="টাকা"
+                        value={r.rate}
+                        onChange={(e) => setRateRow(i, { rate: e.target.value })}
+                        title="মাসিক সার্ভিস চার্জ (টাকা)"
+                      />
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        className="form-input rh-note"
+                        placeholder="মন্তব্য (যেমন কোন সভার সিদ্ধান্ত)"
+                        value={r.note || ''}
+                        onChange={(e) => setRateRow(i, { note: e.target.value })}
+                      />
+                      {!isReadOnly && (
+                        <button type="button" className="btn-icon" style={{ color: '#dc2626' }}
+                          title="এই সারি বাদ দিন" onClick={() => removeRateRow(i)}>
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {!isReadOnly && (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={addRateRow}>
+                      <Plus size={14} /> নতুন হার যোগ করুন
+                    </button>
+                  )}
+                </div>
+                <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginTop: '6px' }}>
+                  হার বদলালে পুরোনো সারি না বদলে নিচে নতুন সারি যোগ করুন — সেই মাস থেকে সবার ধার্য নতুন হারে হবে,
+                  আগের মাসগুলোর হিসাব যেমন আছে তেমনই থাকবে। চলতি মাসে ({U.monthLabel(U.currentMonth())}) প্রযোজ্য হার:{' '}
+                  <b>{U.bnTaka(rateNow)}</b>। "সেটিংস সংরক্ষণ করুন" চাপলে তবেই কার্যকর হয়।
+                </span>
+                {rateError && <div className="form-error" style={{ marginTop: '6px' }}>{rateError}</div>}
               </div>
 
               <div className="form-group">

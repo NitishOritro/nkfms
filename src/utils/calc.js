@@ -78,6 +78,18 @@ export function rateForMonth(settings, month, flat) {
   return rate;
 }
 
+/**
+ * হার বদলের ইতিহাস — বৈধ সারিগুলো মাসের ক্রমে: [{ fromMonth, rate, note }]।
+ * সেটিংসের "সার্ভিস চার্জের হার" ছক এটিই দেখায় ও বদলায়।
+ */
+export function rateHistory(settings) {
+  const history = Array.isArray(settings.rateHistory) ? settings.rateHistory : [];
+  return history
+    .filter((h) => h && /^\d{4}-\d{2}$/.test(h.fromMonth || '') && Number(h.rate) > 0)
+    .map((h) => ({ fromMonth: h.fromMonth, rate: Number(h.rate), note: h.note || '' }))
+    .sort((a, b) => U.monthIndex(a.fromMonth) - U.monthIndex(b.fromMonth));
+}
+
 /** কোন মাস থেকে এই ফ্ল্যাটে চার্জ ধরা শুরু হবে */
 export function flatStartMonth(flat, settings) {
   const start = settings.startMonth || '2024-08';
@@ -105,6 +117,39 @@ export function chargeUpTo(flat, settings, asOfMonth) {
     total += rateForMonth(settings, U.indexToMonth(i), flat);
   }
   return total;
+}
+
+/**
+ * বকেয়ার টাকা কত মাসের ধার্যের সমান।
+ *
+ * আগে হিসাবটি ছিল "বকেয়া ÷ চলতি মাসের হার" — হার বদলালে (যেমন ১,৫০০ থেকে
+ * ৩,০০০) পুরোনো মাসের বকেয়াও নতুন হারে ভাগ হয়ে মাসের সংখ্যা অর্ধেক দেখাত।
+ * জমা সবসময় আগের মাসের বকেয়া আগে মেটায়, তাই বকেয়াটুকু সাম্প্রতিক মাসগুলোরই —
+ * asOfMonth থেকে পেছনে গুনে প্রতিটি মাসের নিজের হার বাদ দেওয়া হয়। সব মাসে
+ * একই হার থাকলে ফল আগের মতোই (বকেয়া ÷ হার, কাছাকাছি পূর্ণ সংখ্যায়)।
+ */
+export function dueMonthsEquivalent(settings, flat, asOfMonth, due) {
+  let left = Number(due) || 0;
+  if (left <= 0) return 0;
+  const start = U.monthIndex(flatStartMonth(flat, settings));
+  let count = 0;
+  let lastRate = 0;
+  for (let i = U.monthIndex(flatEndMonth(flat, asOfMonth)); i >= start && left > 0; i -= 1) {
+    const rate = rateForMonth(settings, U.indexToMonth(i), flat);
+    if (rate <= 0) continue;
+    lastRate = rate;
+    if (left >= rate) {
+      count += 1;
+      left -= rate;
+    } else {
+      // মাসের আংশিক বকেয়া — অর্ধেক বা বেশি হলে এক মাস ধরা
+      if (left / rate >= 0.5) count += 1;
+      left = 0;
+    }
+  }
+  // চার্জ শুরুর আগের জের (প্রারম্ভিক বকেয়া) — সবচেয়ে পুরোনো মাসের হারে
+  if (left > 0 && lastRate > 0) count += Math.round(left / lastRate);
+  return count;
 }
 
 export function paidUpTo(payments, flatId, asOfMonth) {

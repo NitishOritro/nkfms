@@ -1404,7 +1404,7 @@ export function ReportView({
               </thead>
               <tbody>
                 {selectiveStatuses.map((st, idx) => {
-                  const eqMonths = st.monthRate > 0 ? Math.round(st.due / st.monthRate) : 0;
+                  const eqMonths = Calc.dueMonthsEquivalent(s, st.flat, duesUpToMonth, st.due);
                   return (
                     <tr key={st.flat.id}>
                       <td style={{ textAlign: 'center' }}>{U.bnDigits(idx + 1)}</td>
