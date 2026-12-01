@@ -5,8 +5,8 @@ import { LOGO_BASE64 } from '../assets/logoData';
 
 // রিপোর্ট: সার্ভিস চার্জ জমা ও খাতওয়ারি খরচ বিশ্লেষণ
 // হিসাব utils/analysis.js (expenseAnalysis) থেকে আসে — এখানে কেবল সাজানো।
-//   ১ম পাতা: সারসংক্ষেপ — জমা, খাতওয়ারি খরচ, ক্যাশের হিসাব, পর্যবেক্ষণ
-//   ২য় পাতা: মাসওয়ারি ছক, স্বাক্ষর, QR
+//   ১ম পাতা: সারসংক্ষেপ — জমা, খাতওয়ারি খরচ, ক্যাশের হিসাব, ফ্ল্যাট মালিকগণের বকেয়া
+//   ২য় পাতা: মাসওয়ারি ছক, পর্যবেক্ষণ, স্বাক্ষর, QR
 //   সংযুক্তি: খাতওয়ারি প্রতিটি খরচের তালিকা (ইচ্ছাধীন)
 
 const money = (n) => U.bnNumber(Math.round(Number(n) || 0));
@@ -17,6 +17,8 @@ const BLANK = <span style={{ color: '#94a3b8' }}>—</span>;
 // নিয়মিত খাতে (বিদ্যুৎ/পানি/বেতন) কোনো মাসে এন্ট্রি না থাকলে লাল '-' — চোখে পড়ার জন্য
 const MISSING = <span className="dash">-</span>;
 const REGULAR = ['electricity', 'wasa', 'salary'];
+// বকেয়ার ছক পাশাপাশি কয় ভাগে ছাপে
+const DUES_GROUPS = [0, 1, 2];
 
 /** হিসাব থেকে নিজে বানানো পর্যবেক্ষণ — অঙ্ক বদলালে লেখাও বদলায় */
 function observations(a) {
@@ -112,6 +114,9 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
   const loanNet = a.income.loan - a.expense.repay;
   // দোকান থেকে জমা = ভাড়া + দোকান থেকে আদায় করা বিদ্যুৎ বিল (জামানত নয়)
   const shopIncome = a.income.shopRent + a.income.shopElec;
+  // বকেয়ার ছক পাশাপাশি তিন ভাগে — প্রতি ভাগে এক-তৃতীয়াংশ ফ্ল্যাট, উপর থেকে নিচে
+  const dues = a.dues;
+  const duesPer = Math.ceil(dues.rows.length / DUES_GROUPS.length);
   const cashDrop = a.openingCash - a.closingCash;
   const detailCount = a.cats.reduce((t, c) => t + c.items.length, 0);
   // দণ্ডের দৈর্ঘ্য সবচেয়ে বড় খাতের সাপেক্ষে — ছোট খাতগুলোর পার্থক্যও চোখে পড়ে
@@ -333,10 +338,61 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
           )}
         </div>
 
-        <div className="shop-page-title">ঘ. মূল পর্যবেক্ষণ</div>
-        <ol className="ea-obs">
-          {obs.map((o, i) => <li key={i}>{o}</li>)}
-        </ol>
+        {/* ফ্ল্যাট মালিকগণের বকেয়া — আলাদা হিসাব। উপরের জমা-খরচ খতিয়ান থেকে, আর এটি
+            ফ্ল্যাটভিত্তিক আদায়ের খাতা থেকে (বকেয়া তালিকার অঙ্ক)। পাশাপাশি তিন ভাগে —
+            ২৭টি ফ্ল্যাটও ৯ সারিতে ধরে, ফলে ক থেকে ঘ পর্যন্ত সব এক পাতাতেই থাকে। */}
+        <div className="shop-page-title">ঘ. ফ্ল্যাট মালিকগণের বকেয়া সার্ভিস চার্জ — {mShort(dues.asOf)} পর্যন্ত</div>
+        {dues.rows.length > 0 ? (
+          <table className="print-table tbl-ea tbl-ea-dues">
+            <thead>
+              <tr>
+                {DUES_GROUPS.map((k) => (
+                  <React.Fragment key={k}>
+                    <th className={`th-flat${k ? ' grp' : ''}`} style={{ width: '5%' }}>ফ্ল্যাট</th>
+                    <th style={{ textAlign: 'left' }}>মালিকের নাম</th>
+                    <th style={{ width: '4.5%' }} title="বকেয়া কত মাসের ধার্যের সমান">মাস</th>
+                    <th className="th-due" style={{ width: '7.5%' }}>বকেয়া</th>
+                  </React.Fragment>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: duesPer }).map((_, i) => (
+                <tr key={i}>
+                  {DUES_GROUPS.map((k) => {
+                    const r = dues.rows[i + k * duesPer];
+                    return r ? (
+                      <React.Fragment key={k}>
+                        <td className={k ? 'grp' : undefined} style={{ textAlign: 'center' }}><b className="flat-no">{r.flatNo}</b></td>
+                        <td style={{ textAlign: 'left' }}>{r.ownerName}</td>
+                        <td style={{ textAlign: 'center' }}>{U.bnDigits(r.months)}</td>
+                        <td style={{ textAlign: 'right' }}><span className="due-amount">{money(r.due)}</span></td>
+                      </React.Fragment>
+                    ) : (
+                      <td key={k} colSpan={4} className={k ? 'grp' : undefined}></td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={DUES_GROUPS.length * 4 - 1} style={{ textAlign: 'right' }}>
+                  মোট বকেয়া — {U.bnDigits(dues.flatCount)}টি ফ্ল্যাটের মধ্যে {U.bnDigits(dues.count)}টির
+                </td>
+                <td style={{ textAlign: 'right' }}><span className="due-amount">{money(dues.total)}</span></td>
+              </tr>
+            </tfoot>
+          </table>
+        ) : (
+          <div className="ea-foot-note">{mShort(dues.asOf)} পর্যন্ত কোনো ফ্ল্যাটের সার্ভিস চার্জ বকেয়া নেই।</div>
+        )}
+        <div className="ea-foot-note">
+          সময়কালের শুরুতে ({mShort(dues.beforeMonth)} পর্যন্ত) বকেয়া ছিল {money(dues.before)};{' '}
+          এই {U.bnDigits(n)} মাসে {dues.total >= dues.before ? 'বেড়েছে' : 'কমেছে'} {money(Math.abs(dues.total - dues.before))}।
+          {dues.advance > 0 && <> এর বাইরে অগ্রীম জমা আছে {money(dues.advance)}।</>}
+          {' '}"মাস" = বকেয়া কত মাসের ধার্যের সমান। বকেয়ার অঙ্ক ফ্ল্যাটভিত্তিক আদায়ের খাতা থেকে (বকেয়া তালিকার সমান) — {mShort(dues.asOf)} মাসের ধার্যসহ; উপরের জমা-খরচের হিসাবে এটি ধরা হয়নি।
+        </div>
 
         <div className="print-foot">
           {range} ({U.bnDigits(n)} মাস) &nbsp;|&nbsp; পাতা ১ &nbsp;|&nbsp; নীলকণ্ঠ ফ্ল্যাট মালিক সমিতি সার্ভিস চার্জ সফটওয়্যার দ্বারা প্রস্তুত
@@ -347,7 +403,9 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
       <div className="shop-page ea-page">
         <Watermark logoSrc={LOGO_BASE64} opacity={0.1} />
         <div className="shop-page-title">ঙ. মাসওয়ারি জমা ও খাতওয়ারি খরচ — {range}</div>
-        <table className={`print-table tbl-ea tbl-ea-months${n > 26 ? ' is-dense' : ''}`}>
+        {/* ২৪ মাসের বেশি হলে ছোট মাপ — এই পাতায় এখন পর্যবেক্ষণও বসে, তাই ছক আগের
+            (২৬) চেয়ে আগেই ঘন হয়, নইলে স্বাক্ষর পরের পাতায় গড়াত */}
+        <table className={`print-table tbl-ea tbl-ea-months${n > 24 ? ' is-dense' : ''}`}>
           <thead>
             <tr>
               <th rowSpan={2} style={{ textAlign: 'left', width: '13%' }}>খতিয়ানের মাস</th>
@@ -441,6 +499,13 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
             )}
           </span>
         </div>
+
+        {/* পর্যবেক্ষণ সব ছকের শেষে, স্বাক্ষরের ঠিক উপরে — ১ম পাতায় বকেয়ার ছক
+            বসার পর সেখানে আর জায়গা নেই */}
+        <div className="shop-page-title">চ. মূল পর্যবেক্ষণ</div>
+        <ol className="ea-obs">
+          {obs.map((o, i) => <li key={i}>{o}</li>)}
+        </ol>
 
         {signsBlock}
 

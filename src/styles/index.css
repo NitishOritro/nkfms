@@ -3885,6 +3885,9 @@ table.tbl-ea th { font-size: 10.5px; }
 }
 .ea-obs li + li { margin-top: 2px; }
 
+/* বকেয়ার ছক — পাশাপাশি দুই ভাগের মাঝে মোটা দাগ */
+table.tbl-ea-dues .grp { border-left: 2px solid #0f172a; }
+
 /* মাসওয়ারি ছক — জমা / খরচ / ফলাফল তিন ভাগের মাঝে মোটা দাগ */
 table.tbl-ea-months th,
 table.tbl-ea-months td { font-size: 10.5px; padding: 2.5px 5px; }

@@ -5,7 +5,7 @@
 // প্রতিটি সারি/উপ-লাইনের লেখা দেখে খাত ঠিক করা হয় (নিচের নিয়ম)। যে লেখা কোনো
 // নিয়মে পড়ে না, সেটি "বিবিধ"-এ যায় — বিবিধই তো "আর যা আছে সব"।
 import * as U from './format';
-import { ledgerSummary, chargeUpTo, shopChargeUpTo } from './calc';
+import { ledgerSummary, chargeUpTo, shopChargeUpTo, summary, dueMonthsEquivalent } from './calc';
 
 /** খরচের খাত — রিপোর্টের কলামের ক্রমেই */
 export const EXPENSE_CATS = [
@@ -85,6 +85,41 @@ function piecesOf(entry) {
 
 const ZERO_INCOME = () => ({ sc: 0, shopRent: 0, shopElec: 0, other: 0, loan: 0, fund: 0, deposit: 0, carry: 0 });
 const ZERO_EXPENSE = () => ({ electricity: 0, wasa: 0, salary: 0, misc: 0, meeting: 0, repay: 0, 'deposit-refund': 0, carry: 0 });
+
+/**
+ * ফ্ল্যাট মালিকগণের বকেয়া সার্ভিস চার্জ — toMonth পর্যন্ত (ঐ মাসের ধার্য ও শুরুর
+ * বকেয়াসহ)। উৎস ফ্ল্যাটভিত্তিক আদায়ের খাতা (payments), খতিয়ান নয় — তাই অঙ্কটি
+ * "বকেয়া তালিকা" ও মাসিক সারসংক্ষেপের সাথে হুবহু মেলে। জমা-খরচের বিশ্লেষণের
+ * অংশ নয়; রিপোর্টে আলাদা ছকে দেখায়।
+ *
+ * rows: বকেয়া আছে এমন ফ্ল্যাট, বেশি বকেয়া আগে (সমান হলে ফ্ল্যাটের ক্রমে)।
+ * before: সময়কাল শুরুর আগের মাস পর্যন্ত বকেয়া — এই সময়ে কত বাড়ল/কমল বোঝাতে।
+ */
+export function flatDues(data, fromMonth, toMonth) {
+  const settings = data.settings || {};
+  const beforeMonth = U.addMonths(fromMonth, -1);
+  const { rows, totals } = summary(data, toMonth);
+  const list = rows
+    .filter((r) => r.due > 0)
+    .map((r) => ({
+      flatId: r.flat.id,
+      flatNo: r.flat.flatNo,
+      ownerName: r.flat.ownerName,
+      due: r.due,
+      months: dueMonthsEquivalent(settings, r.flat, toMonth, r.due)
+    }))
+    .sort((x, y) => y.due - x.due);
+  return {
+    asOf: toMonth,
+    total: totals.totalDue,
+    count: list.length,
+    flatCount: totals.flatCount,
+    advance: totals.totalAdvance,
+    beforeMonth,
+    before: summary(data, beforeMonth).totals.totalDue,
+    rows: list
+  };
+}
 
 /**
  * fromMonth হতে toMonth পর্যন্ত মাসওয়ারি ও মোট বিশ্লেষণ।
@@ -213,6 +248,8 @@ export function expenseAnalysis(data, fromMonth, toMonth) {
     outsideSupport: sumIncome.loan - sumExpense.repay + sumIncome.fund,
     depositNet: sumIncome.deposit - sumExpense['deposit-refund'],
     cats,
-    others
+    others,
+    // ফ্ল্যাট মালিকগণের বকেয়া — আলাদা হিসাব (উপরের জমা-খরচে ধরা নয়)
+    dues: flatDues(data, fromMonth, toMonth)
   };
 }
