@@ -110,6 +110,8 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
   const gap = -a.net;
   const obs = observations(a);
   const loanNet = a.income.loan - a.expense.repay;
+  // দোকান থেকে জমা = ভাড়া + দোকান থেকে আদায় করা বিদ্যুৎ বিল (জামানত নয়)
+  const shopIncome = a.income.shopRent + a.income.shopElec;
   const cashDrop = a.openingCash - a.closingCash;
   const detailCount = a.cats.reduce((t, c) => t + c.items.length, 0);
   // দণ্ডের দৈর্ঘ্য সবচেয়ে বড় খাতের সাপেক্ষে — ছোট খাতগুলোর পার্থক্যও চোখে পড়ে
@@ -133,10 +135,17 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
         </div>
 
         <div className="ea-kpis">
+          {/* জমা দুই আলাদা ঘরে — ফ্ল্যাট ও দোকান; দুটির যোগফলই মোট জমা (ছক ক) */}
           <div className="k">
-            <span>মোট জমা (ফ্ল্যাট + দোকান)</span>
-            <b className="amt-paid">{money(a.collection)}</b>
-            <small>মাসে গড়ে {money(a.collection / n)}</small>
+            <span>ফ্ল্যাট থেকে মোট জমা</span>
+            <b className="amt-paid">{money(a.income.sc)}</b>
+            <small>সার্ভিস চার্জ · মাসে গড়ে {money(a.income.sc / n)}</small>
+          </div>
+          <div className="k">
+            <span>দোকান থেকে মোট জমা</span>
+            <b className="amt-paid">{money(shopIncome)}</b>
+            {/* "বিল" শব্দটি বাদ — পর্দার সরু ঘরে লাইনটি যেন দুই লাইনে না ভাঙে */}
+            <small>ভাড়া + বিদ্যুৎ · মাসে গড়ে {money(shopIncome / n)}</small>
           </div>
           <div className="k">
             <span>মোট খরচ (৫ খাত)</span>
@@ -144,7 +153,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
             <small>মাসে গড়ে {money(a.opExpense / n)}</small>
           </div>
           <div className={`k ${gap > 0 ? 'is-bad' : 'is-good'}`}>
-            <span>{gap > 0 ? 'ঘাটতি (খরচ − জমা)' : 'উদ্বৃত্ত (জমা − খরচ)'}</span>
+            <span>{gap > 0 ? 'ঘাটতি (খরচ − মোট জমা)' : 'উদ্বৃত্ত (মোট জমা − খরচ)'}</span>
             <b>{money(Math.abs(gap))}</b>
             <small>মাসে গড়ে {money(Math.abs(gap) / n)}</small>
           </div>

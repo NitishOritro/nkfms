@@ -2281,6 +2281,17 @@ table.data-table tr:focus-within select {
   text-underline-offset: 2px;
 }
 
+/* লম্বা শিরোনাম এক লাইনে (খাতওয়ারি খরচ বিশ্লেষণ)। মাঝের ঘরটি লোগো ও তারিখের
+   মাঝে আটকানো, তাই শিরোনাম তার চেয়ে চওড়া হলে দুই পাশে সমানভাবে বেরিয়ে পাতার
+   মাঝেই থাকে — বাঁয়ে লোগোর পাশের ফাঁকা জায়গায়, ডানে তারিখের নিচের সারিতে।
+   min-width: 0 না দিলে ঘরটি শিরোনামের মাপে ফুলে তারিখকে পাতার বাইরে ঠেলে দিত। */
+.print-head .head-center.is-oneline { min-width: 0; }
+.print-head .head-center.is-oneline .title {
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
+}
+
 .print-head .head-date {
   width: 165px;
   flex-shrink: 0;
@@ -3802,10 +3813,11 @@ table.tbl-shop-ledger tr.tenant-settle-row > td { background: #e2e8f0; color: #0
   color: #334155;
 }
 
-/* উপরের চার ঘর — মোট জমা, মোট খরচ, ঘাটতি/উদ্বৃত্ত, ১০০ টাকায় খরচ */
+/* উপরের পাঁচ ঘর — ফ্ল্যাট থেকে জমা, দোকান থেকে জমা, মোট খরচ, ঘাটতি/উদ্বৃত্ত,
+   ১০০ টাকায় খরচ */
 .ea-kpis {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
   margin-bottom: 4px;
 }

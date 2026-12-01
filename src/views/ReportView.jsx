@@ -684,7 +684,9 @@ export function ReportView({
         <img src={LOGO_BASE64} alt="Logo" />
         <div className="logo-label">NKFMS</div>
       </div>
-      <div className="head-center">
+      {/* খাতওয়ারি বিশ্লেষণের শিরোনাম লম্বা (দুই মাসের নামসহ) — is-oneline দিলে
+          এক লাইনেই থাকে, মাঝের ঘরের চেয়ে চওড়া হলে দুই পাশে সমানভাবে বেরোয় */}
+      <div className={`head-center${reportType === 'expense-analysis' ? ' is-oneline' : ''}`}>
         <div className="society">{s.societyName}</div>
         <div className="committee">{s.committeeName}</div>
         <div className="title">
