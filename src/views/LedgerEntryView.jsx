@@ -545,8 +545,8 @@ export function LedgerEntryView({ onOpenPrint }) {
               )}
               {summary.autoDisabled && (
                 <>
-                  {' '}এই মাসের হিসাব কাগজ থেকে হুবহু তোলা — আদায়কারীদের সারি এখানে
-                  নিজে থেকে বসে না ({U.monthLabelShort(data.settings.ledgerAutoFromMonth)} থেকে বসে)।
+                  {' '}এই মাসের হিসাব কাগজ থেকে হুবহু তোলা — আদায়কারী ও দোকান ভাড়া/জামানতের
+                  সারি এখানে নিজে থেকে বসে না ({U.monthLabelShort(data.settings.ledgerAutoFromMonth)} থেকে বসে)।
                 </>
               )}
             </div>

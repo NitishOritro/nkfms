@@ -306,6 +306,7 @@ export function ledgerSummary(data, month) {
   // পুরোনো মাসগুলোর হিসাব কাগজ (PDF) থেকে হুবহু তোলা — সেখানে আদায়কারীদের
   // সারি কাগজের অঙ্কেই আছে। সেটিংসে ledgerAutoFromMonth থাকলে তার আগের
   // মাসে স্বয়ংক্রিয় সারি বসে না, নইলে কাগজের উপর আরেক দফা আদায় যোগ হতো।
+  // দোকান ভাড়া ও জামানতের স্বয়ংক্রিয় সারিও (নিচে) একই নিয়মে বন্ধ থাকে।
   const autoFrom = data.settings.ledgerAutoFromMonth;
   const autoAllowed = !autoFrom || U.monthIndex(month) >= U.monthIndex(autoFrom);
 
@@ -330,10 +331,17 @@ export function ledgerSummary(data, month) {
   // দোকানওয়ারি ভাঙা। আদায়কারীদের সারির মতোই: হাতে লেখা/বদলানো সারি
   // (source 'shop-rent', একই refId) থাকলে স্বয়ংক্রিয়টি আর বসে না — পুরোনো
   // মাসগুলোর হাতে লেখা সারি এভাবেই অক্ষত থাকে, দ্বিগুণ হিসাব হয় না।
+  //
+  // কাগজ থেকে তোলা মাসে (ledgerAutoFromMonth-এর আগে) এগুলোও বসে না। জামানত
+  // গ্রহণ/ফেরতের সারির refId আলাদা ("<আদায়কারী>:advance"), তাই হাতে লেখা
+  // ভাড়ার সারি সেগুলোকে ঠেকাতে পারে না — পুরোনো মাসের তারিখে জামানত তুললে
+  // (যেমন ৩নং দোকানের ৩০,০০০, জানুয়ারি-২৫) সেটি কাগজের হিসাবের উপরে বাড়তি
+  // সারি হয়ে বসত আর মোট আদায় ও ক্যাশ কাগজের সাথে মিলত না। জামানতের হিসাব
+  // দোকানের খতিয়ানে ঠিকই থাকে; শুধু ঐ মাসের আয়-ব্যয়ে ঢোকে না।
   const claimedShop = new Set(
     all.filter((e) => e.source === 'shop-rent').map((e) => e.refId || '')
   );
-  const autoShop = shopRentLedgerRows(data, month)
+  const autoShop = (autoAllowed ? shopRentLedgerRows(data, month) : [])
     .filter((r) => !claimedShop.has(r.refId || ''))
     .map((r) => ({
       id: `auto-shop-rent-${r.refId || 'none'}`,
@@ -377,7 +385,8 @@ export function ledgerSummary(data, month) {
     notes,
     autoCount: auto.length,
     autoShopCount: autoShop.length,
-    // এই মাসে আদায়কারীদের স্বয়ংক্রিয় সারি ইচ্ছাকৃতভাবে বন্ধ (কাগজ থেকে তোলা হিসাব)
+    // এই মাসে আদায়কারী ও দোকান ভাড়ার স্বয়ংক্রিয় সারি ইচ্ছাকৃতভাবে বন্ধ
+    // (কাগজ থেকে তোলা হিসাব)
     autoDisabled: !autoAllowed,
     storedCount,
     // খরচের একটিও সারি নেই অথচ আদায় আছে — মাসটি অসম্পূর্ণ
@@ -390,6 +399,72 @@ export function ledgerSummary(data, month) {
       0
     )
   };
+}
+
+// কাগজে কোনো কোনো হিসাব এক মাসের নয়, একটি সময়কালের একত্রিত সারসংক্ষেপ —
+// খতিয়ানে সেটি সময়কালের শেষ মাসের ঘরে রাখা। এখানে লেখা সময়কালটি কোন মাস
+// থেকে শুরু (০১ নং ফাইল: আগস্ট-২৩ হতে জানুয়ারী-২৫), রিপোর্টের শিরোনাম এখান
+// থেকেই পুরো সময়কাল দেখায়।
+const LEDGER_PERIOD_FROM = { '2025-01': '2023-08' };
+
+/** মাসটির হিসাব একত্রিত সময়কালের হলে তার শুরুর মাস, নইলে null */
+export function ledgerPeriodFrom(month) {
+  return LEDGER_PERIOD_FROM[month] || null;
+}
+
+/**
+ * কাগজের "ধাপ" বিন্যাস — একত্রিত সারসংক্ষেপে (আগস্ট-২৩ হতে জানুয়ারী-২৫) আদায় ও
+ * খরচ আলাদা ক্রমিকে নয়, ধাপে ধাপে পাশাপাশি জোড়ায় বসে: প্রথম ধাপ ১.ক ও ১.খ,
+ * দ্বিতীয় ধাপ ২ …। সারির note-এ ধাপের পরিচয় লেখা থাকে ("প্রথম ধাপ ১.ক",
+ * "দ্বিতীয় ধাপ")।
+ *
+ * আদায় ও খরচের প্রতিটি সারিতে ধাপ লেখা থাকলেই কেবল এই বিন্যাস — একটিতেও না
+ * থাকলে null, তখন রিপোর্ট সাধারণ দুই খতিয়ানের ছকেই ছাপে।
+ *
+ * ফেরত: [{ label, pairs: [{ serial, income, expense }] }] — income/expense
+ * খতিয়ানের সারি, জোড়ার ঐ পাশ ফাঁকা হলে null।
+ */
+export function ledgerStages(summary) {
+  const parse = (e) => {
+    const m = /^(.*?ধাপ)\s*(.*)$/.exec((e.note || '').trim());
+    return m ? { label: m[1].trim(), sub: m[2].trim() } : null;
+  };
+  const rows = [
+    ...summary.income.map((e) => ({ e, side: 'income' })),
+    ...summary.expense.map((e) => ({ e, side: 'expense' }))
+  ];
+  if (!rows.length) return null;
+
+  const stages = [];
+  const byLabel = new Map();
+  for (const { e, side } of rows) {
+    const p = parse(e);
+    if (!p) return null;
+    if (!byLabel.has(p.label)) {
+      const stage = { label: p.label, pairs: [] };
+      byLabel.set(p.label, stage);
+      stages.push(stage);
+    }
+    // একই ধাপ ও উপ-ক্রমিকের (১.ক) আদায় ও খরচ এক জোড়া; ঐ পাশ আগেই ভরা
+    // থাকলে নতুন জোড়া
+    const stage = byLabel.get(p.label);
+    let pair = stage.pairs.find((x) => x.sub === p.sub && !x[side]);
+    if (!pair) {
+      pair = { sub: p.sub, income: null, expense: null };
+      stage.pairs.push(pair);
+    }
+    pair[side] = e;
+  }
+
+  // উপ-ক্রমিক না থাকলে ধাপের নিজের ক্রম — কাগজে দ্বিতীয় ধাপ "২", তৃতীয় "৩"
+  return stages.map((s, i) => ({
+    label: s.label,
+    pairs: s.pairs.map((p) => ({
+      serial: p.sub || U.bnDigits(i + 1),
+      income: p.income,
+      expense: p.expense
+    }))
+  }));
 }
 
 /**

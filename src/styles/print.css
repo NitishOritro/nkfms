@@ -571,9 +571,38 @@
     padding: 2.5px 5px !important;
   }
 
-  table.cashbook-table th:nth-child(4),
-  table.cashbook-table td:nth-child(4) {
+  table.cashbook-table:not(.is-staged) th:nth-child(4),
+  table.cashbook-table:not(.is-staged) td:nth-child(4) {
     border-left-width: 2px !important;
+  }
+
+  /* "ধাপ" বিন্যাস (একত্রিত সারসংক্ষেপ) — index.css এর ২০ নং অংশের ছাপা-সংস্করণ */
+  table.print-table.cashbook-table.is-staged tbody tr:nth-child(even) > td {
+    background: transparent !important;
+  }
+
+  table.cashbook-table.is-staged .cb-split {
+    border-left-width: 2px !important;
+  }
+
+  table.cashbook-table.is-staged td.cb-stage {
+    text-align: center !important;
+    font-weight: 700 !important;
+    font-size: 14px !important;
+  }
+
+  table.cashbook-table.is-staged td.cb-amount {
+    text-align: right !important;
+    white-space: nowrap !important;
+  }
+
+  table.cashbook-table.is-staged tbody tr.cb-gap > td {
+    height: 7px !important;
+    padding: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-top: 1.25px solid #000 !important;
+    border-bottom: 1.25px solid #000 !important;
   }
 
   /* সবুজ, লাল ও হলুদ ব্যান্ড কাগজেও যেন থাকে; যোগফল মূল ঘরের চেয়ে বড় */

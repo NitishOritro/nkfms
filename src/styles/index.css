@@ -3139,9 +3139,43 @@ table.cashbook-table.is-dense td {
 }
 
 /* আদায় ও খরচের মাঝের ভাগরেখাটি মোটা — কোথায় এক খতিয়ান শেষ, স্পষ্ট থাকে */
-table.cashbook-table th:nth-child(4),
-table.cashbook-table td:nth-child(4) {
+table.cashbook-table:not(.is-staged) th:nth-child(4),
+table.cashbook-table:not(.is-staged) td:nth-child(4) {
   border-left-width: 2px;
+}
+
+/* ---- "ধাপ" বিন্যাস (একত্রিত সারসংক্ষেপ, আগস্ট-২৩ হতে জানুয়ারী-২৫) ----
+   কাগজের মতো প্রতি ধাপে আদায় ও খরচ পাশাপাশি জোড়ায়। ঘরগুলো সারি জুড়ে
+   মার্জ করা, তাই এক-সারি-পর-পর ছোপ আর nth-child ধরে বসানো ভাগরেখা এখানে
+   খাটে না — ভাগরেখা বসে .cb-split শ্রেণি দিয়ে।                          */
+table.print-table.cashbook-table.is-staged tbody tr:nth-child(even) > td {
+  background: transparent;
+}
+
+table.cashbook-table.is-staged .cb-split {
+  border-left-width: 2px;
+}
+
+table.cashbook-table.is-staged td.cb-stage {
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+table.cashbook-table.is-staged td.cb-amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ধাপের মাঝের ফাঁকা পটি — কাগজে ধাপগুলো আলাদা ছকে; পটির গাঢ় রেখা দুই
+   পাশের ধাপকে নিজ নিজ ফ্রেমে বেঁধে রাখে                              */
+table.cashbook-table.is-staged tbody tr.cb-gap > td {
+  height: 7px;
+  padding: 0;
+  border-left: 0;
+  border-right: 0;
+  border-top: 1.25px solid #0f172a;
+  border-bottom: 1.25px solid #0f172a;
 }
 
 table.cashbook-table tfoot td {

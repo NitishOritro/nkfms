@@ -94,6 +94,90 @@ function cashbookCells(entries) {
   return out;
 }
 
+/**
+ * "ধাপ" বিন্যাসের সারি — কাগজের একত্রিত সারসংক্ষেপের (আগস্ট-২৩ হতে জানুয়ারী-২৫)
+ * মতো: প্রতি ধাপে আদায় ও খরচ পাশাপাশি জোড়ায়, উপ-লাইনের অঙ্ক বিবরণের ভেতরেই
+ * ("(ক) বিদ্যুৎ বিল = ৭৮,০০০/-"), আর পরিমাণের ঘরে পুরো সারির যোগফল — ঘরটি
+ * উপ-লাইনগুলো জুড়ে মার্জ করা। কোনো পাশে লাইন কম হলে তার শেষ ঘরটি বাকি
+ * উচ্চতা জুড়ে থাকে (কাগজে দ্বিতীয় ধাপের খরচ যেমন)।
+ *
+ * কলাম: [ধাপ] [ক্রমিক] [আদায়ের বিবরণ] [আদায়ের পরিমান] [খরচের বিবরণ] [খরচের পরিমান]
+ */
+function cashbookStageRows(stages) {
+  const money = (n) => `${U.bnNumber(n)}/-`;
+  // এক পাশের বিবরণের লাইন: আগে শিরোনাম, তারপর উপ-লাইন। "=" ও অঙ্কের মাঝে
+  // না-ভাঙা ফাঁক — লাইন ভাঙলে "= ৭৮,০০০/-" একসাথেই নিচে নামে।
+  const descOf = (e) =>
+    e
+      ? [
+          e.title,
+          ...(e.lines || []).map((l) => `${l.text} = ${l.due ? 'বকেয়া' : money(l.amount)}`)
+        ]
+      : [''];
+
+  const out = [];
+  stages.forEach((stage, si) => {
+    const blocks = stage.pairs.map((p) => {
+      const inc = descOf(p.income);
+      const exp = descOf(p.expense);
+      return { p, inc, exp, n: Math.max(inc.length, exp.length) };
+    });
+    const stageRows = blocks.reduce((t, b) => t + b.n, 0);
+
+    // ধাপের মাঝে ফাঁকা পটি — কাগজে ধাপগুলো আলাদা আলাদা ছকে
+    if (si > 0) {
+      out.push(
+        <tr key={`gap-${si}`} className="cb-gap"><td colSpan={6} /></tr>
+      );
+    }
+
+    blocks.forEach((b, bi) => {
+      // এক পাশের r নম্বর সারির ঘর: বিবরণ, আর প্রথম সারিতে মার্জ করা পরিমাণ
+      const side = (key, lines, entry, r, split) => {
+        const tds = [];
+        if (r < lines.length) {
+          const last = r === lines.length - 1;
+          tds.push(
+            <td
+              key={`${key}d`}
+              rowSpan={last ? b.n - r : 1}
+              className={split ? 'cb-split' : undefined}
+              style={{ textAlign: 'left', paddingLeft: r > 0 ? '12px' : undefined }}
+            >
+              {lines[r] || ' '}
+            </td>
+          );
+        }
+        if (r === 0) {
+          tds.push(
+            <td key={`${key}a`} rowSpan={b.n} className="cb-amount">
+              {entry ? money(Calc.ledgerRowAmount(entry)) : ' '}
+            </td>
+          );
+        }
+        return tds;
+      };
+
+      for (let r = 0; r < b.n; r += 1) {
+        out.push(
+          <tr key={`${si}-${bi}-${r}`}>
+            {bi === 0 && r === 0 && (
+              <td rowSpan={stageRows} className="cb-stage">{stage.label}</td>
+            )}
+            {r === 0 && (
+              <td rowSpan={b.n} style={{ textAlign: 'center' }}>{b.p.serial}</td>
+            )}
+            {side('i', b.inc, b.p.income, r, false)}
+            {side('e', b.exp, b.p.expense, r, true)}
+          </tr>
+        );
+      }
+    });
+  });
+
+  return out;
+}
+
 const CASHBOOK_BLANK = [
   <td key="b1">&nbsp;</td>,
   <td key="b2">&nbsp;</td>,
@@ -214,9 +298,20 @@ export function ReportView({
   const cashRunning = selectedMonth === U.currentMonth();
   const cashIn = cashbookCells(cash.income);
   const cashOut = cashbookCells(cash.expense);
+  // কাগজে "ধাপ" অনুযায়ী সাজানো হিসাব (একত্রিত সারসংক্ষেপ) — থাকলে ছকটিও
+  // ধাপে ধাপে জোড়ায় ছাপে; নইলে null, সাধারণ দুই খতিয়ানের ছক
+  const cashStages = Calc.ledgerStages(cash);
+  const cashStageRows = cashStages ? cashbookStageRows(cashStages) : null;
+  // একত্রিত সময়কালের হিসাব হলে শিরোনামে পুরো সময়কাল (আগস্ট-২৩ হতে জানুয়ারি-২৫)
+  const cashPeriodFrom = Calc.ledgerPeriodFrom(selectedMonth);
+  const cashPeriodShort = cashPeriodFrom
+    ? `${U.monthLabelShort(cashPeriodFrom)} হতে ${monthShort}`
+    : monthShort;
   // Legal পাতায় ১৩px হরফে ~৩৭ সারি পর্যন্ত ধরে। ৩৬-এর বেশি হলে
   // আপনা-আপনি ছোট মাপে নেমে আসে, যাতে ছাপা সবসময় এক পাতায় থাকে।
-  const cashRowCount = Math.max(cashIn.length, cashOut.length);
+  const cashRowCount = cashStageRows
+    ? cashStageRows.length
+    : Math.max(cashIn.length, cashOut.length);
 
   const getCollectorName = (colId) => {
     const c = (s.collectors || []).find((x) => x.id === colId);
@@ -516,7 +611,7 @@ export function ReportView({
     if (reportType === 'monthly') t = `সার্ভিস চার্জ জমা ও বকেয়া সারসংক্ষেপ - ${upto}`;
     else if (reportType === 'selective') t = `বকেয়া সার্ভিস চার্জ বিবরণী - ${upto}`;
     else if (reportType === 'dues-list') t = `মাসভিত্তিক সার্ভিস চার্জ জমা ও বকেয়া লিস্ট - ${upto}`;
-    else if (reportType === 'cashbook') t = `আয়-ব্যয় হিসাবায়ন সারসংক্ষেপ - ${monthShort}`;
+    else if (reportType === 'cashbook') t = `আয়-ব্যয় হিসাবায়ন সারসংক্ষেপ - ${cashPeriodShort}`;
     else if (reportType === 'ledger') t = `ফ্ল্যাট ${ledgerFlat ? ledgerFlat.flatNo : ''} লেজার - ${U.monthLabelShort(ledgerMonth)} পর্যন্ত`;
     else if (reportType === 'shop-rent') t = `দোকান ভাড়া আদায় ও বকেয়া বিবরণী - ${monthShort}`;
     else if (reportType === 'shop-summary') t = `দোকানওয়ারি হিসাব সারসংক্ষেপ - ${upto}`;
@@ -565,7 +660,10 @@ export function ReportView({
               {`মাসভিত্তিক সার্ভিস চার্জ জমা ও বকেয়া লিস্ট (${U.monthLabel(duesUpToMonth)} পর্যন্ত)`}
             </span>
           )}
-          {reportType === 'cashbook' && `সার্ভিস হিসাবায়ন সারসংক্ষেপ (${monthShort})`}
+          {/* একত্রিত সময়কালের হিসাবে কাগজের শিরোনাম — পুরো সময়কাল লেখা */}
+          {reportType === 'cashbook' && (cashPeriodFrom
+            ? `${U.monthLabel(cashPeriodFrom)} হতে ${U.monthLabel(selectedMonth)} পর্যন্ত প্রাপ্ত সার্ভিস চার্জ হিসাবায়ন সারসংক্ষেপ`
+            : `সার্ভিস হিসাবায়ন সারসংক্ষেপ (${monthShort})`)}
           {reportType === 'ledger' && `ফ্ল্যাটভিত্তিক সার্ভিস চার্জ লেজার ও বকেয়া বিবরণী (${ledgerMonthLabel} পর্যন্ত)`}
           {reportType === 'shop-rent' && `দোকান ভাড়া আদায় ও বকেয়া বিবরণী (${monthShort})`}
           {reportType === 'shop-summary' && `দোকানওয়ারি হিসাব সারসংক্ষেপ (${monthShort} পর্যন্ত)`}
@@ -996,47 +1094,92 @@ export function ReportView({
         {/* REPORT 4: আয়-ব্যয় হিসাবায়ন — কাগজের মতো পাশাপাশি দুটি খতিয়ান */}
         {reportType === 'cashbook' && (
           <>
-            <table className={`print-table cashbook-table${cashRowCount > 36 ? ' is-dense' : ''}`}>
-              <thead>
-                <tr>
-                  <th style={{ width: '6%' }}>ক্রমিক<br />নং</th>
-                  <th className="th-income" style={{ width: '33%' }}>আদায়ের বিবরণ (+)</th>
-                  <th className="th-income" style={{ width: '11%' }}>আদায়ের<br />পরিমান</th>
-                  <th style={{ width: '6%' }}>ক্রমিক<br />নং</th>
-                  <th className="th-expense" style={{ width: '33%' }}>খরচের বিবরণ (−)</th>
-                  <th className="th-expense" style={{ width: '11%' }}>খরচের<br />পরিমান</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Array.from({ length: Math.max(cashIn.length, cashOut.length) }).map((_, i) => (
-                  <tr key={i}>
-                    {cashIn[i] || CASHBOOK_BLANK}
-                    {cashOut[i] || CASHBOOK_BLANK}
-                  </tr>
-                ))}
-                {cashIn.length === 0 && cashOut.length === 0 && (
+            <table
+              className={`print-table cashbook-table${cashStageRows ? ' is-staged' : ''}${cashRowCount > 36 ? ' is-dense' : ''}`}
+            >
+              {cashStageRows ? (
+                <>
+                  {/* "ধাপ" বিন্যাস — কাগজের মতো এক ক্রমিকে আদায় ও খরচ পাশাপাশি */}
+                  <colgroup>
+                    <col style={{ width: '7%' }} />
+                    <col style={{ width: '4.5%' }} />
+                    <col style={{ width: '33.5%' }} />
+                    <col style={{ width: '11.5%' }} />
+                    <col style={{ width: '32%' }} />
+                    <col style={{ width: '11.5%' }} />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th colSpan="2">ক্রমিক<br />নং</th>
+                      <th className="th-income">আদায়ের বিবরণ (+)</th>
+                      <th className="th-income">আদায়ের<br />পরিমান</th>
+                      <th className="th-expense cb-split">খরচের বিবরণ (−)</th>
+                      <th className="th-expense">খরচের<br />পরিমান</th>
+                    </tr>
+                  </thead>
+                  <tbody>{cashStageRows}</tbody>
+                </>
+              ) : (
+                <>
+                  <thead>
+                    <tr>
+                      <th style={{ width: '6%' }}>ক্রমিক<br />নং</th>
+                      <th className="th-income" style={{ width: '33%' }}>আদায়ের বিবরণ (+)</th>
+                      <th className="th-income" style={{ width: '11%' }}>আদায়ের<br />পরিমান</th>
+                      <th style={{ width: '6%' }}>ক্রমিক<br />নং</th>
+                      <th className="th-expense" style={{ width: '33%' }}>খরচের বিবরণ (−)</th>
+                      <th className="th-expense" style={{ width: '11%' }}>খরচের<br />পরিমান</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: Math.max(cashIn.length, cashOut.length) }).map((_, i) => (
+                      <tr key={i}>
+                        {cashIn[i] || CASHBOOK_BLANK}
+                        {cashOut[i] || CASHBOOK_BLANK}
+                      </tr>
+                    ))}
+                    {cashIn.length === 0 && cashOut.length === 0 && (
+                      <tr>
+                        <td colSpan="6" style={{ textAlign: 'center', padding: '18px' }}>
+                          {monthShort} মাসের কোনো আদায় বা খরচ এখনো লেখা হয়নি।
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </>
+              )}
+              <tfoot>
+                {cashStageRows ? (
                   <tr>
-                    <td colSpan="6" style={{ textAlign: 'center', padding: '18px' }}>
-                      {monthShort} মাসের কোনো আদায় বা খরচ এখনো লেখা হয়নি।
+                    {/* কাগজে যোগফলের সারিটিই শেষ ক্রমিক (৫) */}
+                    <td colSpan="2" style={{ textAlign: 'center' }}>
+                      {U.bnDigits(cashStages.length + 1)}
+                    </td>
+                    <td className="tf-income" style={{ textAlign: 'center' }}>
+                      মোট আদায়ের পরিমান
+                    </td>
+                    <td className="tf-income cb-amount">{U.bnNumber(cash.totalIncome)}/-</td>
+                    <td className="tf-expense cb-split" style={{ textAlign: 'center' }}>
+                      মোট খরচের পরিমান
+                    </td>
+                    <td className="tf-expense cb-amount">{U.bnNumber(cash.totalExpense)}/-</td>
+                  </tr>
+                ) : (
+                  <tr>
+                    <td colSpan="2" className="tf-income" style={{ textAlign: 'center' }}>
+                      মোট আদায়ের পরিমান
+                    </td>
+                    <td className="tf-income" style={{ textAlign: 'right' }}>
+                      {U.bnNumber(cash.totalIncome)}
+                    </td>
+                    <td colSpan="2" className="tf-expense" style={{ textAlign: 'center' }}>
+                      মোট খরচের পরিমান
+                    </td>
+                    <td className="tf-expense" style={{ textAlign: 'right' }}>
+                      {U.bnNumber(cash.totalExpense)}
                     </td>
                   </tr>
                 )}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan="2" className="tf-income" style={{ textAlign: 'center' }}>
-                    মোট আদায়ের পরিমান
-                  </td>
-                  <td className="tf-income" style={{ textAlign: 'right' }}>
-                    {U.bnNumber(cash.totalIncome)}
-                  </td>
-                  <td colSpan="2" className="tf-expense" style={{ textAlign: 'center' }}>
-                    মোট খরচের পরিমান
-                  </td>
-                  <td className="tf-expense" style={{ textAlign: 'right' }}>
-                    {U.bnNumber(cash.totalExpense)}
-                  </td>
-                </tr>
                 <tr>
                   {/* ঘাটতি চোখে পড়া দরকার — তাই লাল, উদ্বৃত্ত হলে সবুজ */}
                   <td
@@ -1066,10 +1209,12 @@ export function ReportView({
                     টাকার অঙ্ক নয়, তাই কোনো যোগফলে ধরা হয় না।          */}
                 {cash.notes.map((n, i) => (
                   <tr key={n.id} className="cashbook-note">
-                    <td style={{ textAlign: 'center' }}>
-                      {U.bnDigits(cash.expense.length + i + 1)}
+                    {/* ধাপ বিন্যাসে প্রথম দুই কলাম (ধাপ + ক্রমিক) মিলে ক্রমিকের ঘর,
+                        আর ক্রমিক চলে যোগফলের সারির (ধাপের সংখ্যা + ১) পর থেকে */}
+                    <td colSpan={cashStages ? 2 : 1} style={{ textAlign: 'center' }}>
+                      {U.bnDigits((cashStages ? cashStages.length + 1 : cash.expense.length) + i + 1)}
                     </td>
-                    <td colSpan="5" style={{ textAlign: 'left', fontWeight: 400 }}>
+                    <td colSpan={cashStages ? 4 : 5} style={{ textAlign: 'left', fontWeight: 400 }}>
                       {n.title}
                       {(n.lines || []).map((l, li) => (
                         <div key={li} style={{ marginTop: '2px' }}>{l.text}</div>
@@ -1107,7 +1252,7 @@ export function ReportView({
             </div>
 
             <div className="print-foot">
-              {monthShort} মাসের আদায় ও খরচের হিসাব &nbsp;|&nbsp; আদায়ের সারি{' '}
+              {cashPeriodFrom ? `${cashPeriodShort} সময়কালের` : `${monthShort} মাসের`} আদায় ও খরচের হিসাব &nbsp;|&nbsp; আদায়ের সারি{' '}
               {U.bnDigits(cash.income.length)}টি, খরচের সারি {U.bnDigits(cash.expense.length)}টি
               &nbsp;|&nbsp; নীলকণ্ঠ ফ্ল্যাট মালিক সমিতি সার্ভিস চার্জ সফটওয়্যার দ্বারা প্রস্তুত
             </div>
