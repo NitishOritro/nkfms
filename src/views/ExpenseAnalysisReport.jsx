@@ -14,6 +14,8 @@ const pct = (n) => `${U.bnDigits((Number(n) || 0).toFixed(1))}%`;
 const share = (part, whole) => (whole ? (part / whole) * 100 : 0);
 const mShort = (m) => U.monthLabelShort(m);
 const BLANK = <span style={{ color: '#94a3b8' }}>—</span>;
+// ঋণাত্মক অঙ্ক বন্ধনীতে লাল — হিসাবের প্রচলিত রীতি (ঘাটতি, ক্যাশ কমা)
+const signed = (v) => (v < 0 ? <span className="due-amount">({money(-v)})</span> : money(v));
 // নিয়মিত খাতে (বিদ্যুৎ/পানি/বেতন) কোনো মাসে এন্ট্রি না থাকলে লাল '-' — চোখে পড়ার জন্য
 const MISSING = <span className="dash">-</span>;
 const REGULAR = ['electricity', 'wasa', 'salary'];
@@ -123,6 +125,46 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
   const fundRows = a.others.filter((o) => o.kind === 'fund');
   const loanRows = a.others.filter((o) => o.kind === 'loan' || o.kind === 'repay');
   const hasSupport = fundRows.length > 0 || loanRows.length > 0;
+
+  // মাসওয়ারি ঘাটতি পূরণ — প্রতি মাসে জমা−খরচ, বাইরের যোগান, আর হাতের ক্যাশ
+  // কোথায় দাঁড়াল (জামানত বাদে; শেষ মাসের ক্যাশ = a.closingCash)
+  let running = a.openingCash;
+  const coverRows = a.months.map((m) => {
+    const fund = m.income.fund;
+    const loan = m.income.loan - m.expense.repay;
+    const other = m.income.other;
+    const change = m.net + fund + loan + other;
+    const start = running;
+    running += change;
+    // ঘাটতি কোথা থেকে মিটল — হাতের ক্যাশ ঋণাত্মক হলে (খতিয়ানের "পূর্বের হিসাবের
+    // ক্যাশ ঘাটতি পূরণ" সারি) সেটি মেটেনি, পরের মাসে বয়ে গেছে
+    const parts = [];
+    let how;
+    if (m.net >= 0) {
+      how = !m.net ? '—' : start < 0 ? 'উদ্বৃত্ত — আগের ঘাটতি পূরণে' : 'উদ্বৃত্ত — ক্যাশে জমা';
+    } else {
+      if (fund) parts.push('কমন ফান্ড');
+      if (loan > 0) parts.push('ব্যক্তিগত তহবিল');
+      if (other) parts.push('অন্যান্য আয়');
+      const covered = fund + Math.max(0, loan) + other;
+      if (covered < -m.net && start > 0) parts.push('আগের ক্যাশ');
+      if (running < 0) parts.push(`বাকি ${money(-running)} পরের মাসে বহন`);
+      how = parts.join(' + ');
+    }
+    return { month: m.month, collection: m.collection, opExpense: m.opExpense, net: m.net, fund, loan, other, change, end: running, how };
+  });
+  const deficitRows = coverRows.filter((r) => r.net < 0);
+  const coverStats = {
+    deficitMonths: deficitRows.length,
+    byFund: deficitRows.filter((r) => r.fund > 0).length,
+    // কমন ফান্ড ছাড়াই মেটানো — আগের জমা ক্যাশ/অন্যান্য আয়/ব্যক্তিগত তহবিলে, শেষে ক্যাশ ঋণাত্মক নয়
+    byCash: deficitRows.filter((r) => !r.fund && r.end >= 0).length,
+    // মাস শেষে ক্যাশ ঋণাত্মক — ঘাটতি মেটেনি, পরের মাসে বয়ে গেছে
+    carried: coverRows.filter((r) => r.end < 0).map((r) => r.month),
+    deficitSum: -deficitRows.reduce((t, r) => t + r.net, 0),
+    surplusSum: coverRows.filter((r) => r.net > 0).reduce((t, r) => t + r.net, 0),
+    lastFund: (coverRows.filter((r) => r.fund > 0).pop() || {}).month || ''
+  };
   // সংযুক্তির পাতা — ঘাটতি পূরণের উৎস থাকলে সবসময়, খাতওয়ারি তালিকা টিক-ঘর অনুযায়ী
   const hasAnnex = hasSupport || showDetail;
   // দণ্ডের দৈর্ঘ্য সবচেয়ে বড় খাতের সাপেক্ষে — ছোট খাতগুলোর পার্থক্যও চোখে পড়ে
@@ -606,6 +648,71 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
                   {cashDrop > 0 && <>, আর বাকি {money(cashDrop)} হাতের ক্যাশ থেকে</>}।
                 </div>
               )}
+
+              {/* ---- গ. মাসওয়ারি — প্রতি মাসের ঘাটতি কোথা থেকে মিটল ----
+                  মাস শেষের ক্যাশ = আগের ক্যাশ + উদ্বৃত্ত/(ঘাটতি) + কমন ফান্ড +
+                  ব্যক্তিগত তহবিল (নিট) + অন্যান্য আয়। জামানত বাদে, তাই খতিয়ানের
+                  ক্যাশ থেকে জামানতের অঙ্কে আলাদা হতে পারে। */}
+              <div className="shop-page-title" style={{ marginTop: '12px' }}>
+                গ. মাসওয়ারি ঘাটতি পূরণ — কোন মাসের ঘাটতি কোথা থেকে মিটল
+              </div>
+              <table className="print-table tbl-ea tbl-ea-cover">
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', width: '12%' }}>খতিয়ানের মাস</th>
+                    <th className="th-paid">মোট জমা</th>
+                    <th>মোট খরচ</th>
+                    <th className="grp">উদ্বৃত্ত /<br />(ঘাটতি)</th>
+                    <th className="th-paid grp">কমন ফান্ড<br />থেকে</th>
+                    <th className="th-paid">ব্যক্তিগত<br />তহবিল (নিট)</th>
+                    <th className="th-paid">অন্যান্য<br />আয়</th>
+                    <th className="grp">ক্যাশ<br />বাড়ল / (কমল)</th>
+                    <th>মাস শেষে<br />হাতে ক্যাশ</th>
+                    <th style={{ textAlign: 'left', width: '20%' }}>ঘাটতি মিটেছে</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {coverRows.map((r) => (
+                    <tr key={r.month}>
+                      <td style={{ textAlign: 'left', fontWeight: 700 }}>{mShort(r.month)}</td>
+                      <td className="col-paid" style={{ textAlign: 'right' }}>{money(r.collection)}</td>
+                      <td style={{ textAlign: 'right' }}>{money(r.opExpense)}</td>
+                      <td className="grp" style={{ textAlign: 'right' }}>{signed(r.net)}</td>
+                      <td className="col-paid grp" style={{ textAlign: 'right' }}>{r.fund ? money(r.fund) : BLANK}</td>
+                      <td className="col-paid" style={{ textAlign: 'right' }}>{r.loan ? signed(r.loan) : BLANK}</td>
+                      <td className="col-paid" style={{ textAlign: 'right' }}>{r.other ? money(r.other) : BLANK}</td>
+                      <td className="grp" style={{ textAlign: 'right' }}>{signed(r.change)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }}>{signed(r.end)}</td>
+                      <td style={{ textAlign: 'left' }} className="ea-sub">{r.how}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td style={{ textAlign: 'left' }}>মোট ({U.bnDigits(n)} মাস)</td>
+                    <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.collection)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(a.opExpense)}</td>
+                    <td className="grp" style={{ textAlign: 'right' }}>{signed(a.net)}</td>
+                    <td className="col-paid grp" style={{ textAlign: 'right' }}>{money(a.income.fund)}</td>
+                    <td className="col-paid" style={{ textAlign: 'right' }}>{signed(loanNet)}</td>
+                    <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.income.other)}</td>
+                    <td className="grp" style={{ textAlign: 'right' }}>{signed(-cashDrop)}</td>
+                    <td style={{ textAlign: 'right' }}>{signed(a.closingCash)}</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+              <div className="ea-foot-note">
+                শুরুর ক্যাশ ({mShort(U.addMonths(a.fromMonth, -1))} থেকে আনা) {money(a.openingCash)}।
+                ঘাটতির {U.bnDigits(coverStats.deficitMonths)} মাসের মধ্যে {U.bnDigits(coverStats.byFund)} মাসে কমন ফান্ড থেকে টাকা আনা হয়েছে
+                {coverStats.byCash > 0 && <>, {U.bnDigits(coverStats.byCash)} মাসের ঘাটতি আগের জমে থাকা ক্যাশ বা অন্যান্য আয় থেকে মিটেছে</>}।
+                {coverStats.carried.length > 0 && (
+                  <> {coverStats.carried.map(mShort).join(', ')} — এই {U.bnDigits(coverStats.carried.length)} মাস শেষে হাতে ক্যাশ ঋণাত্মক, অর্থাৎ ঘাটতি পুরো মেটেনি, পরের মাসের খতিয়ানে "পূর্বের হিসাবের ক্যাশ ঘাটতি পূরণ" হিসেবে বয়ে গেছে।</>
+                )}{' '}
+                মোট ঘাটতির মাসগুলোতে ঘাটতি {money(coverStats.deficitSum)}, উদ্বৃত্তের মাসগুলোতে উদ্বৃত্ত {money(coverStats.surplusSum)}।
+                {coverStats.lastFund && <> সর্বশেষ কমন ফান্ড থেকে আনা হয়েছে {mShort(coverStats.lastFund)} মাসে।</>}
+                {' '}ক্যাশ জামানত বাদে গোনা।
+              </div>
             </>
           )}
 

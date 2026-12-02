@@ -1036,7 +1036,10 @@
   table.tbl-ea-months.is-dense th,
   table.tbl-ea-months.is-dense td { font-size: 9px !important; padding: 1.2px 3px !important; }
   table.tbl-ea-months .grp { border-left: 2px solid #000 !important; }
-  table.tbl-ea-dues .grp { border-left: 2px solid #000 !important; }
+  table.tbl-ea-dues .grp,
+  table.tbl-ea-cover .grp { border-left: 2px solid #000 !important; }
+  table.tbl-ea-cover th, table.tbl-ea-cover td { font-size: 9.5px !important; padding: 1.5px 4px !important; }
+  table.tbl-ea-cover tr { break-inside: avoid !important; page-break-inside: avoid !important; }
   table.tbl-ea-months tfoot tr.sub td { font-size: 9.5px !important; }
 
   table.tbl-ea-detail th,
