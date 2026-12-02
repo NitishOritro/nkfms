@@ -119,6 +119,12 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
   const duesPer = Math.ceil(dues.rows.length / DUES_GROUPS.length);
   const cashDrop = a.openingCash - a.closingCash;
   const detailCount = a.cats.reduce((t, c) => t + c.items.length, 0);
+  // ঘাটতি পূরণের উৎস — কমন ফান্ড থেকে গ্রহণ, ব্যক্তিগত তহবিল ও তার ফেরত (সংযুক্তি-১)
+  const fundRows = a.others.filter((o) => o.kind === 'fund');
+  const loanRows = a.others.filter((o) => o.kind === 'loan' || o.kind === 'repay');
+  const hasSupport = fundRows.length > 0 || loanRows.length > 0;
+  // সংযুক্তির পাতা — ঘাটতি পূরণের উৎস থাকলে সবসময়, খাতওয়ারি তালিকা টিক-ঘর অনুযায়ী
+  const hasAnnex = hasSupport || showDetail;
   // দণ্ডের দৈর্ঘ্য সবচেয়ে বড় খাতের সাপেক্ষে — ছোট খাতগুলোর পার্থক্যও চোখে পড়ে
   const maxShare = Math.max(1, ...a.cats.map((c) => c.shareOfExpense));
 
@@ -284,17 +290,23 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
                 <td></td>
               </tr>
             )}
-            {a.income.loan > 0 && (
+            {/* ঘাটতি মেটানোর মূল উৎস কমন ফান্ড — তাই আগে; বিস্তারিত সংযুক্তি-১ এ */}
+            {a.income.fund > 0 && (
               <tr>
-                <td style={{ textAlign: 'left' }}>সদস্যদের ব্যক্তিগত তহবিল থেকে প্রদান <span className="ea-sub">(পরবর্তীতে সমন্বয়যোগ্য)</span></td>
-                <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.income.loan)}</td>
+                <td style={{ textAlign: 'left' }}>
+                  ভবনের কমন ফান্ড থেকে গ্রহণ <span className="ea-sub">({U.bnDigits(fundRows.length)} বার — বিস্তারিত সংযুক্তি-১)</span>
+                </td>
+                <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.income.fund)}</td>
                 <td></td>
               </tr>
             )}
-            {a.income.fund > 0 && (
+            {a.income.loan > 0 && (
               <tr>
-                <td style={{ textAlign: 'left' }}>ভবনের কমন ফান্ড থেকে গ্রহণ</td>
-                <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.income.fund)}</td>
+                <td style={{ textAlign: 'left' }}>
+                  সদস্যদের ব্যক্তিগত তহবিল থেকে প্রদান{' '}
+                  <span className="ea-sub">({loanNet > 0 ? 'পরবর্তীতে সমন্বয়যোগ্য' : 'পুরোটাই ফেরত দেওয়া হয়েছে — নিচে'})</span>
+                </td>
+                <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.income.loan)}</td>
                 <td></td>
               </tr>
             )}
@@ -331,6 +343,9 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
                 a.income.other > 0 && `অন্যান্য আয় ${money(a.income.other)}`,
                 cashDrop !== 0 && `ক্যাশ ${cashDrop > 0 ? 'কমেছে' : 'বেড়েছে'} ${money(Math.abs(cashDrop))}`
               ].filter(Boolean).join(' + ')}।{' '}
+              {a.income.loan > 0 && loanNet === 0 && (
+                <>ব্যক্তিগত তহবিলের {money(a.income.loan)} পুরোটাই ফেরত দেওয়া হয়েছে, তাই ঘাটতি মেটানোয় এর ভূমিকা নেই।{' '}</>
+              )}
             </>
           )}
           {(a.income.deposit > 0 || a.expense['deposit-refund'] > 0) && (
@@ -510,16 +525,95 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
         {signsBlock}
 
         <div className="print-foot">
-          {range} ({U.bnDigits(n)} মাস) &nbsp;|&nbsp; পাতা ২{showDetail ? ' (এরপর সংযুক্তি)' : ''} &nbsp;|&nbsp; নীলকণ্ঠ ফ্ল্যাট মালিক সমিতি সার্ভিস চার্জ সফটওয়্যার দ্বারা প্রস্তুত
+          {range} ({U.bnDigits(n)} মাস) &nbsp;|&nbsp; পাতা ২{hasAnnex ? ' (এরপর সংযুক্তি)' : ''} &nbsp;|&nbsp; নীলকণ্ঠ ফ্ল্যাট মালিক সমিতি সার্ভিস চার্জ সফটওয়্যার দ্বারা প্রস্তুত
         </div>
         {footerLinkBlock}
       </div>
 
-      {/* ---------------- সংযুক্তি: খাতওয়ারি বিস্তারিত ---------------- */}
-      {showDetail && (
+      {hasAnnex && (
         <div className="shop-page ea-page ea-annex">
-          <div className="shop-page-title">
-            সংযুক্তি — খাতওয়ারি খরচের বিস্তারিত তালিকা ({range}) — মোট {U.bnDigits(detailCount)}টি এন্ট্রি
+          {/* ---- সংযুক্তি-১: ঘাটতি পূরণের উৎস — সবসময় ছাপে (খাতওয়ারি তালিকা ছাড়াও) ---- */}
+          {hasSupport && (
+            <>
+              <div className="shop-page-title">
+                সংযুক্তি-১ — ঘাটতি পূরণের উৎস: কমন ফান্ড ও ব্যক্তিগত তহবিলের লেনদেন ({range})
+              </div>
+              <table className="print-table tbl-ea tbl-ea-detail">
+                <thead>
+                  <tr>
+                    <th style={{ width: '6%' }}>ক্রম</th>
+                    <th style={{ width: '14%', textAlign: 'left' }}>খতিয়ানের মাস</th>
+                    <th style={{ textAlign: 'left' }}>বিবরণ (খতিয়ানে যেমন লেখা)</th>
+                    <th className="th-paid" style={{ width: '12%' }}>এসেছে (+)</th>
+                    <th className="th-due" style={{ width: '12%' }}>ফেরত (−)</th>
+                  </tr>
+                </thead>
+                {fundRows.length > 0 && (
+                  <tbody>
+                    <tr className="cat-row">
+                      <td colSpan={3} style={{ textAlign: 'left' }}>ক. ভবনের কমন ফান্ড থেকে গ্রহণ — {U.bnDigits(fundRows.length)}টি এন্ট্রি</td>
+                      <td style={{ textAlign: 'right' }}>{money(a.income.fund)}</td>
+                      <td></td>
+                    </tr>
+                    {fundRows.map((o, i) => (
+                      <tr key={i}>
+                        <td style={{ textAlign: 'center' }}>{U.bnDigits(i + 1)}</td>
+                        <td style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>{mShort(o.month)}</td>
+                        <td style={{ textAlign: 'left' }}>{o.text}</td>
+                        <td className="col-paid" style={{ textAlign: 'right' }}>{money(o.amount)}</td>
+                        <td></td>
+                      </tr>
+                    ))}
+                    <tr className="sub-row">
+                      <td colSpan={3} style={{ textAlign: 'right' }}>কমন ফান্ড থেকে মোট গ্রহণ</td>
+                      <td style={{ textAlign: 'right' }}>{money(a.income.fund)}</td>
+                      <td></td>
+                    </tr>
+                  </tbody>
+                )}
+                {loanRows.length > 0 && (
+                  <tbody>
+                    <tr className="cat-row">
+                      <td colSpan={3} style={{ textAlign: 'left' }}>খ. সদস্যদের ব্যক্তিগত তহবিল — প্রদান ও ফেরত</td>
+                      <td style={{ textAlign: 'right' }}>{money(a.income.loan)}</td>
+                      <td style={{ textAlign: 'right' }}>{money(a.expense.repay)}</td>
+                    </tr>
+                    {loanRows.map((o, i) => (
+                      <tr key={i}>
+                        <td style={{ textAlign: 'center' }}>{U.bnDigits(i + 1)}</td>
+                        <td style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>{mShort(o.month)}</td>
+                        <td style={{ textAlign: 'left' }}>{o.text}</td>
+                        <td className="col-paid" style={{ textAlign: 'right' }}>{o.kind === 'loan' ? money(o.amount) : ''}</td>
+                        <td style={{ textAlign: 'right' }}>{o.kind === 'repay' ? money(o.amount) : ''}</td>
+                      </tr>
+                    ))}
+                    <tr className="sub-row">
+                      <td colSpan={3} style={{ textAlign: 'right' }}>
+                        {loanNet > 0 ? `ফেরত বাকি ${money(loanNet)}` : 'পুরোটাই ফেরত দেওয়া হয়েছে — বাকি নেই'}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>{money(a.income.loan)}</td>
+                      <td style={{ textAlign: 'right' }}>{money(a.expense.repay)}</td>
+                    </tr>
+                  </tbody>
+                )}
+              </table>
+              {gap > 0 && (
+                <div className="ea-foot-note">
+                  {U.bnDigits(n)} মাসের ঘাটতি {money(gap)} টাকার মধ্যে কমন ফান্ড থেকে এসেছে {money(a.income.fund)}{' '}
+                  ({pct(share(a.income.fund, gap))})
+                  {loanNet > 0 && <>, ব্যক্তিগত তহবিল থেকে (ফেরত বাদে) {money(loanNet)}</>}
+                  {a.income.other > 0 && <>, অন্যান্য আয় {money(a.income.other)}</>}
+                  {cashDrop > 0 && <>, আর বাকি {money(cashDrop)} হাতের ক্যাশ থেকে</>}।
+                </div>
+              )}
+            </>
+          )}
+
+      {/* ---------------- সংযুক্তি-২: খাতওয়ারি বিস্তারিত ---------------- */}
+      {showDetail && (
+        <>
+          <div className="shop-page-title" style={hasSupport ? { marginTop: '14px' } : undefined}>
+            সংযুক্তি{hasSupport ? '-২' : ''} — খাতওয়ারি খরচের বিস্তারিত তালিকা ({range}) — মোট {U.bnDigits(detailCount)}টি এন্ট্রি
           </div>
           <table className="print-table tbl-ea tbl-ea-detail">
             <thead>
@@ -575,6 +669,8 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
               </tr>
             </tbody>
           </table>
+        </>
+      )}
         </div>
       )}
     </>
