@@ -222,8 +222,8 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
           <thead>
             <tr>
               <th style={{ textAlign: 'left' }}>জমার উৎস</th>
-              <th style={{ width: '15%' }}>এই সময়ে ধার্য</th>
-              <th className="th-paid" style={{ width: '15%' }}>জমা</th>
+              {/* "এই সময়ে ধার্য" কলাম সমিতির নির্দেশে বাদ (২ ডিসে ২৬) */}
+              <th className="th-paid" style={{ width: '16%' }}>জমা</th>
               <th style={{ width: '13%' }}>ধার্যের কত %</th>
               <th style={{ width: '13%' }}>মোট জমার %</th>
               <th style={{ width: '13%' }}>মাসিক গড়</th>
@@ -233,7 +233,6 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
             {sources.map((r) => (
               <tr key={r.id}>
                 <td style={{ textAlign: 'left' }}>{r.label}</td>
-                <td style={{ textAlign: 'right' }}>{r.demand != null ? money(r.demand) : BLANK}</td>
                 <td className="col-paid" style={{ textAlign: 'right' }}>{money(r.amount)}</td>
                 <td style={{ textAlign: 'right' }}>{r.demand ? pct(share(r.amount, r.demand)) : BLANK}</td>
                 <td style={{ textAlign: 'right' }}>{pct(share(r.amount, a.collection))}</td>
@@ -244,7 +243,6 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
           <tfoot>
             <tr>
               <td style={{ textAlign: 'right' }}>মোট জমা</td>
-              <td style={{ textAlign: 'right' }}>{money(a.demand.total)}</td>
               <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.collection)}</td>
               <td style={{ textAlign: 'right' }}>{a.demand.total ? pct(share(a.income.sc + a.income.shopRent, a.demand.total)) : BLANK}</td>
               <td style={{ textAlign: 'right' }}>{pct(100)}</td>
