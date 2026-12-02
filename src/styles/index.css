@@ -2864,7 +2864,7 @@ table.tbl-dues-summary td .due-amount { font-size: 11px; }
 
 /* একজনই স্বাক্ষরকারী (একত্রিত সারসংক্ষেপ) — ঘরটি ডান পাশে, স্বাভাবিক প্রস্থে;
    নইলে একটি ঘরই পুরো সারি জুড়ে ছড়িয়ে স্বাক্ষরের রেখা পাতার এপার-ওপার হতো */
-.print-signs.is-single { justify-content: flex-end; }
+.print-signs.is-single { justify-content: center; }
 .print-signs.is-single .s { flex: 0 0 26%; }
 
 .print-signs .s .sd { font-size: 9.5px; }
