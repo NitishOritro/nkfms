@@ -327,6 +327,7 @@
     print-color-adjust: exact !important;
   }
   /* একই ঘরে দুই রঙ — "বৃদ্ধি" সবুজ, "(হ্রাস)" লাল */
+  .print-table td .cash-up,
   .print-table th .th-up {
     color: #15803d !important;
     -webkit-print-color-adjust: exact !important;

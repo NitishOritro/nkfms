@@ -16,6 +16,8 @@ const mShort = (m) => U.monthLabelShort(m);
 const BLANK = <span style={{ color: '#94a3b8' }}>—</span>;
 // ঋণাত্মক অঙ্ক বন্ধনীতে লাল — হিসাবের প্রচলিত রীতি (ঘাটতি, ক্যাশ কমা)
 const signed = (v) => (v < 0 ? <span className="due-amount">({money(-v)})</span> : money(v));
+// ক্যাশ বৃদ্ধি / (হ্রাস) — বৃদ্ধি সবুজ, হ্রাস লাল বন্ধনীতে
+const signedCash = (v) => (v < 0 ? <span className="due-amount">({money(-v)})</span> : v > 0 ? <span className="cash-up">{money(v)}</span> : money(v));
 // বকেয়ার বৃদ্ধি — বাড়লে লাল, কমলে সবুজ বন্ধনীতে
 const signedDue = (v) => (v > 0
   ? <span className="due-amount">{money(v)}</span>
@@ -727,7 +729,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
                       <td className="col-paid grp" style={{ textAlign: 'right' }}>{r.fund ? money(r.fund) : BLANK}</td>
                       <td className="col-paid" style={{ textAlign: 'right' }}>{r.loan ? signed(r.loan) : BLANK}</td>
                       <td className="col-paid" style={{ textAlign: 'right' }}>{r.other ? money(r.other) : BLANK}</td>
-                      <td className="grp" style={{ textAlign: 'right' }}>{signed(r.change)}</td>
+                      <td className="grp" style={{ textAlign: 'right' }}>{signedCash(r.change)}</td>
                       <td style={{ textAlign: 'right', fontWeight: 700 }}>{signed(r.end)}</td>
                       <td style={{ textAlign: 'left' }} className="ea-sub">{r.how}</td>
                     </tr>
@@ -742,7 +744,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
                     <td className="col-paid grp" style={{ textAlign: 'right' }}>{money(a.income.fund)}</td>
                     <td className="col-paid" style={{ textAlign: 'right' }}>{signed(loanNet)}</td>
                     <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.income.other)}</td>
-                    <td className="grp" style={{ textAlign: 'right' }}>{signed(-cashDrop)}</td>
+                    <td className="grp" style={{ textAlign: 'right' }}>{signedCash(-cashDrop)}</td>
                     <td style={{ textAlign: 'right' }}>{signed(a.closingCash)}</td>
                     <td></td>
                   </tr>

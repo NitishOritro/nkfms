@@ -2411,6 +2411,7 @@ table.print-table tbody tr:nth-child(even) > td {
 
 .print-table th.th-due     { color: #b91c1c; }
 .print-table th .th-up     { color: #15803d; }
+.print-table td .cash-up    { color: #15803d; }
 .print-table th .th-down   { color: #b91c1c; }
 
 /* খরচ — নীল। জমা সবুজ, আর লাল রাখা ঘাটতি ও বকেয়ার জন্য; খরচও লাল হলে
