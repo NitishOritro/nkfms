@@ -223,8 +223,9 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
           </div>
           {/* দুটির যোগফল — ছক ক-এর "মোট জমা" সারির সাথে মেলে */}
           <div className="k is-total">
-            <span>মোট জমা (ফ্ল্যাট + দোকান)</span>
+            <span>মোট জমা</span>
             <b className="amt-paid">{money(a.collection)}</b>
+            <small>= ফ্ল্যাট {money(a.income.sc)} + দোকান {money(shopIncome)}</small>
             <small>মাসে গড়ে {money(a.collection / n)}</small>
           </div>
           <div className="k">
