@@ -341,6 +341,11 @@ export function ReportView({
   // ঐ হিসাবে আলাদা স্বাক্ষরকারী ঠিক করা থাকলে তাঁরাই, নইলে সেটিংসের (বর্তমান কমিটি)
   const cashPeriodSigns = Calc.ledgerPeriodSignatories(selectedMonth);
   const cashSigns = cashPeriodSigns || s.signatories || [];
+  // অন্য সব রিপোর্টেও: আগস্ট-২৪ হতে জানুয়ারী-২৫ মাসে কেবল বিমল চক্রবর্তী (তখন
+  // নিচে কমিটির নাম বসে না, একজন হলে ঘরটি মাঝখানে)
+  const periodSigns = Calc.reportPeriodSignatories(selectedMonth);
+  const reportSigns = periodSigns || s.signatories || [];
+  const signsCls = `print-signs${reportSigns.length === 1 ? ' is-single' : ''}`;
   // Legal পাতায় ১৩px হরফে ~৩৭ সারি পর্যন্ত ধরে। ৩৬-এর বেশি হলে
   // আপনা-আপনি ছোট মাপে নেমে আসে, যাতে ছাপা সবসময় এক পাতায় থাকে।
   const cashRowCount = cashStageRows
@@ -684,9 +689,9 @@ export function ReportView({
         <img src={LOGO_BASE64} alt="Logo" />
         <div className="logo-label">NKFMS</div>
       </div>
-      {/* খাতওয়ারি বিশ্লেষণের শিরোনাম লম্বা (দুই মাসের নামসহ) — is-oneline দিলে
+      {/* খাতওয়ারি বিশ্লেষণ ও একত্রিত সময়কালের (আগস্ট-২৩ হতে জানুয়ারি-২৫) শিরোনাম লম্বা — is-oneline দিলে
           এক লাইনেই থাকে, মাঝের ঘরের চেয়ে চওড়া হলে দুই পাশে সমানভাবে বেরোয় */}
-      <div className={`head-center${reportType === 'expense-analysis' ? ' is-oneline' : ''}`}>
+      <div className={`head-center${reportType === 'expense-analysis' || (reportType === 'cashbook' && cashPeriodFrom) ? ' is-oneline' : ''}`}>
         <div className="society">{s.societyName}</div>
         <div className="committee">{s.committeeName}</div>
         <div className="title">
@@ -730,14 +735,14 @@ export function ReportView({
   );
 
   const signsBlock = (
-    <div className="print-signs" style={{ marginTop: '30px' }}>
-      {(s.signatories || []).map((sig) => (
+    <div className={signsCls} style={{ marginTop: '30px' }}>
+      {reportSigns.map((sig) => (
         <div key={sig.id} className="s">
           <div className="line"></div>
           <div className="sd">স্বাক্ষরিত/-</div>
           <div className="nm">{sig.name}</div>
           <div className="dg">{sig.designation}</div>
-          <div className="dg">{s.committeeName}</div>
+          {!periodSigns && <div className="dg">{s.committeeName}</div>}
         </div>
       ))}
     </div>
@@ -1183,14 +1188,14 @@ export function ReportView({
               </span>
             </div>
 
-            <div className="print-signs">
-              {(s.signatories || []).map((sig) => (
+            <div className={signsCls}>
+              {reportSigns.map((sig) => (
                 <div key={sig.id} className="s">
                   <div className="line"></div>
                   <div className="sd">স্বাক্ষরিত/-</div>
                   <div className="nm">{sig.name}</div>
                   <div className="dg">{sig.designation}</div>
-                  <div className="dg">{s.committeeName}</div>
+                  {!periodSigns && <div className="dg">{s.committeeName}</div>}
                 </div>
               ))}
             </div>
@@ -1446,14 +1451,14 @@ export function ReportView({
               </tfoot>
             </table>
 
-            <div className="print-signs" style={{ marginTop: '30px' }}>
-              {(s.signatories || []).map((sig) => (
+            <div className={signsCls} style={{ marginTop: '30px' }}>
+              {reportSigns.map((sig) => (
                 <div key={sig.id} className="s">
                   <div className="line"></div>
                   <div className="sd">স্বাক্ষরিত/-</div>
                   <div className="nm">{sig.name}</div>
                   <div className="dg">{sig.designation}</div>
-                  <div className="dg">{s.committeeName}</div>
+                  {!periodSigns && <div className="dg">{s.committeeName}</div>}
                 </div>
               ))}
             </div>
@@ -1806,15 +1811,15 @@ export function ReportView({
               </div>
             </div>
 
-            <div className="print-signs" style={{ marginTop: '30px' }}>
-              {(s.signatories || []).map((sig) => (
+            <div className={signsCls} style={{ marginTop: '30px' }}>
+              {reportSigns.map((sig) => (
                 <div key={sig.id} className="s">
                   <div className="line"></div>
                   <div className="sd">স্বাক্ষরিত/-</div>
                   <div className="nm">{sig.name}</div>
                   <div className="dg">{sig.designation}</div>
                   {/* কমিটির নাম — অন্য দুই রিপোর্টে ছিল, লেজারে বাদ পড়েছিল */}
-                  <div className="dg">{s.committeeName}</div>
+                  {!periodSigns && <div className="dg">{s.committeeName}</div>}
                 </div>
               ))}
             </div>
@@ -2203,14 +2208,14 @@ export function ReportView({
               </span>
             </div>
 
-            <div className="print-signs">
-              {(s.signatories || []).map((sig) => (
+            <div className={signsCls}>
+              {reportSigns.map((sig) => (
                 <div key={sig.id} className="s">
                   <div className="line"></div>
                   <div className="sd">স্বাক্ষরিত/-</div>
                   <div className="nm">{sig.name}</div>
                   <div className="dg">{sig.designation}</div>
-                  <div className="dg">{s.committeeName}</div>
+                  {!periodSigns && <div className="dg">{s.committeeName}</div>}
                 </div>
               ))}
             </div>
@@ -2684,14 +2689,14 @@ export function ReportView({
               </span>
             </div>
 
-            <div className="print-signs" style={{ marginTop: '24px' }}>
-              {(s.signatories || []).map((sig) => (
+            <div className={signsCls} style={{ marginTop: '24px' }}>
+              {reportSigns.map((sig) => (
                 <div key={sig.id} className="s">
                   <div className="line"></div>
                   <div className="sd">স্বাক্ষরিত/-</div>
                   <div className="nm">{sig.name}</div>
                   <div className="dg">{sig.designation}</div>
-                  <div className="dg">{s.committeeName}</div>
+                  {!periodSigns && <div className="dg">{s.committeeName}</div>}
                 </div>
               ))}
             </div>

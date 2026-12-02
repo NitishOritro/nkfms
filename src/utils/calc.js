@@ -465,12 +465,33 @@ export function ledgerPeriodFrom(month) {
   return (LEDGER_PERIODS[month] && LEDGER_PERIODS[month].from) || null;
 }
 
+// আগের কমিটির সময়কাল — আগস্ট-২৪ হতে জানুয়ারী-২৫ মাসের সব রিপোর্টে কেবল বিমল
+// চক্রবর্তী স্বাক্ষর করবেন, বর্তমান কমিটির পাঁচজন নন (সমিতির নির্দেশ, ২ ডিসে ২৬)
+const SIGNATORY_RANGES = [
+  {
+    from: '2024-08',
+    to: '2025-01',
+    signatories: [{ id: 'range-2024-08-s1', name: 'বিমল চক্রবর্তী', designation: '' }]
+  }
+];
+
+/**
+ * যেকোনো রিপোর্টে (রিপোর্টের মাস ধরে) আলাদা স্বাক্ষরকারী ঠিক করা থাকলে তাঁদের
+ * তালিকা, নইলে null — তখন সেটিংসের স্বাক্ষরকারীরা (বর্তমান কমিটি)।
+ */
+export function reportPeriodSignatories(month) {
+  if (!month) return null;
+  const idx = U.monthIndex(month);
+  const hit = SIGNATORY_RANGES.find((r) => idx >= U.monthIndex(r.from) && idx <= U.monthIndex(r.to));
+  return hit ? hit.signatories : null;
+}
+
 /**
  * আয়-ব্যয় রিপোর্টে ঐ মাসের জন্য আলাদা স্বাক্ষরকারী ঠিক করা থাকলে তাঁদের তালিকা,
  * নইলে null — তখন সেটিংসের স্বাক্ষরকারীরাই (বর্তমান কমিটি) স্বাক্ষর করেন।
  */
 export function ledgerPeriodSignatories(month) {
-  return (LEDGER_PERIODS[month] && LEDGER_PERIODS[month].signatories) || null;
+  return (LEDGER_PERIODS[month] && LEDGER_PERIODS[month].signatories) || reportPeriodSignatories(month);
 }
 
 /**
