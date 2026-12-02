@@ -221,6 +221,12 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
             {/* "বিল" শব্দটি বাদ — পর্দার সরু ঘরে লাইনটি যেন দুই লাইনে না ভাঙে */}
             <small>ভাড়া + বিদ্যুৎ · মাসে গড়ে {money(shopIncome / n)}</small>
           </div>
+          {/* দুটির যোগফল — ছক ক-এর "মোট জমা" সারির সাথে মেলে */}
+          <div className="k is-total">
+            <span>মোট জমা (ফ্ল্যাট + দোকান)</span>
+            <b className="amt-paid">{money(a.collection)}</b>
+            <small>মাসে গড়ে {money(a.collection / n)}</small>
+          </div>
           <div className="k">
             <span>মোট খরচ (৫ খাত)</span>
             <b>{money(a.opExpense)}</b>

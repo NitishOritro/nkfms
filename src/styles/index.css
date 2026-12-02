@@ -3866,7 +3866,7 @@ table.tbl-shop-ledger tr.tenant-settle-row > td { background: #e2e8f0; color: #0
    ১০০ টাকায় খরচ */
 .ea-kpis {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 8px;
   margin-bottom: 4px;
 }
@@ -3882,6 +3882,7 @@ table.tbl-shop-ledger tr.tenant-settle-row > td { background: #e2e8f0; color: #0
 .ea-kpis .k span { font-size: 10.5px; color: #475569; }
 .ea-kpis .k b { font-size: 17px; line-height: 1.3; color: #0f172a; font-variant-numeric: tabular-nums; }
 .ea-kpis .k b.amt-paid { color: #15803d; }
+.ea-kpis .k.is-total { border-width: 2px; background: #f0fdf4; }
 .ea-kpis .k small { font-size: 9.5px; color: #64748b; }
 .ea-kpis .k.is-bad { background: #fef2f2; border-color: #b91c1c; }
 .ea-kpis .k.is-bad b { color: #b91c1c; }

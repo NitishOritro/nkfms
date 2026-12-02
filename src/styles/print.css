@@ -1015,6 +1015,7 @@
     print-color-adjust: exact !important;
   }
   .ea-kpis .k span { font-size: 9.5px !important; color: #000 !important; }
+  .ea-kpis .k.is-total { border-width: 2px !important; background: #f0fdf4 !important; }
   .ea-kpis .k b { font-size: 15px !important; }
   .ea-kpis .k small { font-size: 8.5px !important; }
 
