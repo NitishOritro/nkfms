@@ -63,7 +63,9 @@ export function classifyIncome(entry, line) {
   }
   if (/পূর্বের (নগদ |হিসাবের )?ক্যাশ|পূর্বের আদায়/.test(title)) return 'carry';
   if (/ব্যক্তিগত খাত হতে|ব্যক্তিগতভাবে প্রদান/.test(title)) return 'loan';
-  if (/কমন ফান্ড হতে গ্রহণ/.test(title)) return 'fund';
+  // কমন ফান্ড থেকে আনা টাকা — খতিয়ানে লেখা নানা রকম: "কমন ফান্ড হতে গ্রহণ",
+  // "কমন ফান্ড হতে … ভর্তুকি প্রদান" (গ্রহণ শব্দ নেই), "কম ফান্ড হতে" (বানান), "ফাণ্ড"
+  if (/কমন? ফা[নণ]্ড (হতে|থেকে)/.test(title)) return 'fund';
   // কাগজ থেকে তোলা মাসে আদায়কারীদের সারি হাতে লেখা (source 'manual')
   if (/কর্তৃক আদায়/.test(title) && /সার্ভিস চার্জ/.test(title)) return 'sc';
   return 'other';
