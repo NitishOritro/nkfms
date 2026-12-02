@@ -1053,6 +1053,12 @@
   table.tbl-ea-cover .grp { border-left: 2px solid #000 !important; }
   table.tbl-ea-cover th, table.tbl-ea-cover td { font-size: 9.5px !important; padding: 1.5px 4px !important; }
   table.tbl-ea-cover tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+  /* সংযুক্তির ভেতরে নতুন পাতা থেকে শুরু (জামানতের হিসাব) */
+  .ea-page .ea-break-before {
+    break-before: page !important;
+    page-break-before: always !important;
+    margin-top: 0 !important;
+  }
   table.tbl-ea-months tfoot tr.sub td { font-size: 9.5px !important; }
 
   table.tbl-ea-detail th,

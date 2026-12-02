@@ -5,7 +5,10 @@
 // প্রতিটি সারি/উপ-লাইনের লেখা দেখে খাত ঠিক করা হয় (নিচের নিয়ম)। যে লেখা কোনো
 // নিয়মে পড়ে না, সেটি "বিবিধ"-এ যায় — বিবিধই তো "আর যা আছে সব"।
 import * as U from './format';
-import { ledgerSummary, chargeUpTo, shopChargeUpTo, summary, dueMonthsEquivalent, shopStatus } from './calc';
+import {
+  ledgerSummary, chargeUpTo, shopChargeUpTo, summary, dueMonthsEquivalent, shopStatus,
+  shopsSorted, shopLabel, shopDepositByTenancy, shopCurrentTenancy
+} from './calc';
 
 /** খরচের খাত — রিপোর্টের কলামের ক্রমেই */
 export const EXPENSE_CATS = [
@@ -128,6 +131,96 @@ export function flatDues(data, fromMonth, toMonth) {
       (t, sh) => t + shopStatus(data, sh, toMonth).due - shopStatus(data, sh, beforeMonth).due, 0),
     rows: list
   };
+}
+
+/**
+ * দোকানের জামানত (অ্যাডভান্স) — দোকান ও ভাড়াটিয়াওয়ারি, শুরু থেকে toMonth পর্যন্ত।
+ *
+ * জামানত আয় নয়, ফেরতযোগ্য আমানত। তবে তা মাসে মাসে ভাড়া ও বিদ্যুৎ বিলে সমন্বয়
+ * হয় (সমিতির ব্যাখ্যা, ২ ডিসে ২৬) — সমন্বয়ের অংশটুকু তখন সমিতির আয়, আর ফেরত দিতে
+ * হয় না। সমন্বয়ে নগদ আসে না (নগদ এসেছিল জামানত নেওয়ার সময়), তাই নগদ খতিয়ান-
+ * ভিত্তিক জমা-খরচে এটি নেই; রিপোর্টে আলাদা সংযুক্তিতে দেখায়।
+ *
+ * rows        — ভাড়াটিয়াওয়ারি: গ্রহণ, ভাড়ায়/বিলে সমন্বয়, ফেরত, অবশিষ্ট; দোকানের বর্তমান
+ *               ভাড়াটিয়ার সারিতে ভাড়া বকেয়াও (জামানত বকেয়া ঢাকে কিনা দেখতে)। জামানত
+ *               না থাকলেও দোকানটি থাকে — বকেয়া আছে অথচ জামানত নেই, সেটিই দেখার।
+ * ledgers     — যে ভাড়াটিয়ার জামানত থেকে কিছু কাটা/ফেরত হয়েছে তাঁর খাতা: প্রতিটি
+ *               লেনদেন ও তার পরে জামানত কত রইল।
+ * period      — এই বিশ্লেষণের সময়কালে (খতিয়ানের মাস ধরে) গ্রহণ, সমন্বয়, ফেরত।
+ */
+export function shopDeposits(data, fromMonth, toMonth) {
+  const fromIdx = U.monthIndex(fromMonth);
+  const toIdx = U.monthIndex(toMonth);
+  const inPeriod = (m) => U.monthIndex(m) >= fromIdx && U.monthIndex(m) <= toIdx;
+  const rows = [];
+  const ledgers = [];
+  const period = { received: 0, adjustedRent: 0, adjustedElec: 0, refunded: 0 };
+
+  shopsSorted(data, true).forEach((shop) => {
+    const status = shopStatus(data, shop, toMonth);
+    const current = shopCurrentTenancy(shop, toMonth);
+    const list = shopDepositByTenancy(data, shop, toMonth);
+    const shown = list.filter(
+      (d) => d.received || d.adjusted || d.refunded || (current && d.tenancy.id === current.id)
+    );
+    // ভাড়াটিয়ার ইতিহাস না থাকলেও দোকানটি এক সারিতে থাকে
+    if (!shown.length) shown.push({ tenancy: { id: '', tenantName: shop.tenantName || '' }, received: 0, adjustedRent: 0, adjustedElec: 0, refunded: 0, balance: 0, history: [] });
+
+    shown.forEach((d, i) => {
+      const isCurrent = current ? d.tenancy.id === current.id : i === shown.length - 1;
+      const label = shopLabel(shop);
+      const tenant = d.tenancy.tenantName || '';
+      rows.push({
+        key: `${shop.id}-${d.tenancy.id || i}`,
+        shop: label,
+        tenant,
+        isCurrent,
+        receivedMonths: d.history.filter((h) => h.kind === 'advance').map((h) => h.rentMonth),
+        received: d.received,
+        adjustedRent: d.adjustedRent,
+        adjustedElec: d.adjustedElec,
+        refunded: d.refunded,
+        balance: d.balance,
+        // ভাড়া বকেয়া দোকানের — বর্তমান ভাড়াটিয়ার সারিতেই বসে
+        due: isCurrent ? status.due : null,
+        monthRate: isCurrent ? status.monthRate : 0
+      });
+
+      d.history.forEach((h) => {
+        if (!inPeriod(h.paidMonth)) return;
+        if (h.kind === 'advance') period.received += h.amount;
+        else if (h.kind === 'advance-adjust') period.adjustedRent += h.amount;
+        else if (h.kind === 'advance-adjust-elec') period.adjustedElec += h.amount;
+        else if (h.kind === 'advance-refund') period.refunded += h.amount;
+      });
+
+      if (d.adjusted || d.refunded) {
+        let left = 0;
+        ledgers.push({
+          key: `${shop.id}-${d.tenancy.id || i}`,
+          shop: label,
+          tenant,
+          lines: d.history.map((h) => {
+            left += h.kind === 'advance' ? h.amount : -h.amount;
+            return { month: h.rentMonth, paidMonth: h.paidMonth, kind: h.kind, amount: h.amount, left };
+          })
+        });
+      }
+    });
+  });
+
+  const sum = (k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+  const totals = {
+    received: sum('received'),
+    adjustedRent: sum('adjustedRent'),
+    adjustedElec: sum('adjustedElec'),
+    refunded: sum('refunded'),
+    balance: sum('balance'),
+    due: sum('due')
+  };
+  totals.adjusted = totals.adjustedRent + totals.adjustedElec;
+  period.adjusted = period.adjustedRent + period.adjustedElec;
+  return { asOf: toMonth, rows, ledgers, totals, period };
 }
 
 /**
@@ -259,6 +352,8 @@ export function expenseAnalysis(data, fromMonth, toMonth) {
     cats,
     others,
     // ফ্ল্যাট মালিকগণের বকেয়া — আলাদা হিসাব (উপরের জমা-খরচে ধরা নয়)
-    dues: flatDues(data, fromMonth, toMonth)
+    dues: flatDues(data, fromMonth, toMonth),
+    // দোকানের জামানত — আলাদা হিসাব ও বিশ্লেষণ (সংযুক্তি)
+    deposits: shopDeposits(data, fromMonth, toMonth)
   };
 }

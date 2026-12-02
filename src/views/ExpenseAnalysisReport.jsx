@@ -170,7 +170,24 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
     lastFund: (coverRows.filter((r) => r.fund > 0).pop() || {}).month || ''
   };
   // সংযুক্তির পাতা — ঘাটতি পূরণের উৎস থাকলে সবসময়, খাতওয়ারি তালিকা টিক-ঘর অনুযায়ী
-  const hasAnnex = hasSupport || showDetail;
+  // দোকানের জামানত — শুরু থেকে শেষ মাস পর্যন্ত; কিছু গ্রহণ হয়ে থাকলেই সংযুক্তি ছাপে
+  const dep = a.deposits;
+  const hasDeposit = dep.totals.received > 0;
+  const hasAnnex = hasSupport || hasDeposit || showDetail;
+  // সংযুক্তির ক্রমিক — যেগুলো ছাপে সেগুলোই ১, ২, ৩
+  let annexSeq = 0;
+  const annexSupport = hasSupport ? ++annexSeq : 0;
+  const annexDeposit = hasDeposit ? ++annexSeq : 0;
+  const annexDetail = showDetail ? ++annexSeq : 0;
+  // জামানত আছে অথচ ভাড়া বকেয়া তার চেয়ে বেশি, বা জামানতই নেই অথচ এক মাসের বেশি বকেয়া
+  const depUncovered = dep.rows.filter((r) => r.due != null && r.due > r.balance && r.due > r.monthRate);
+  const depHeld = dep.rows.filter((r) => r.balance > 0);
+  const DEP_KIND = {
+    advance: 'জামানত গ্রহণ',
+    'advance-adjust': 'ভাড়ায় সমন্বয়',
+    'advance-adjust-elec': 'বিদ্যুৎ বিলে সমন্বয়',
+    'advance-refund': 'ফেরত'
+  };
   // দণ্ডের দৈর্ঘ্য সবচেয়ে বড় খাতের সাপেক্ষে — ছোট খাতগুলোর পার্থক্যও চোখে পড়ে
   const maxShare = Math.max(1, ...a.cats.map((c) => c.shareOfExpense));
 
@@ -215,7 +232,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
             {/* ঘাটতি কোথা থেকে মিটল — বিস্তারিত গ (ক্যাশের হিসাব) ও সংযুক্তি-১ এ */}
             <small>
               মাসে গড়ে {money(Math.abs(gap) / n)}
-              {gap > 0 && <> · পূরণ: "গ" ও সংযুক্তি-১</>}
+              {gap > 0 && <> · পূরণ: "গ"{hasSupport ? ` ও সংযুক্তি-${U.bnDigits(annexSupport)}` : ''}</>}
             </small>
           </div>
           <div className="k">
@@ -405,8 +422,13 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
               )}
             </>
           )}
-          {(a.income.deposit > 0 || a.expense['deposit-refund'] > 0) && (
-            <>দোকানের জামানত (গ্রহণ {money(a.income.deposit)}, ফেরত {money(a.expense['deposit-refund'])}) এই হিসাবে ধরা হয়নি — এটি ভাড়াটিয়ার ফেরতযোগ্য আমানত, আয় বা খরচ নয়।</>
+          {/* জামানতের অঙ্ক দোকানের খাতা থেকে (খতিয়ান নয়) — কাগজ থেকে তোলা মাসের
+              জামানত খতিয়ানে ওঠে না, তাই খতিয়ানের অঙ্ক কম দেখাত */}
+          {hasDeposit && (
+            <>দোকানের জামানত (এই সময়ে গ্রহণ {money(dep.period.received)}
+              {dep.period.adjusted > 0 && <>, ভাড়া ও বিদ্যুৎ বিলে সমন্বয় {money(dep.period.adjusted)}</>}
+              {dep.period.refunded > 0 && <>, ফেরত {money(dep.period.refunded)}</>}) এই হিসাবে ধরা হয়নি —
+              এটি ভাড়াটিয়ার ফেরতযোগ্য আমানত; বিস্তারিত সংযুক্তি-{U.bnDigits(annexDeposit)}।</>
           )}
         </div>
 
@@ -594,7 +616,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
           {hasSupport && (
             <>
               <div className="shop-page-title">
-                সংযুক্তি-১ — ঘাটতি পূরণের উৎস: কমন ফান্ড ও ব্যক্তিগত তহবিলের লেনদেন ({range})
+                সংযুক্তি-{U.bnDigits(annexSupport)} — ঘাটতি পূরণের উৎস: কমন ফান্ড ও ব্যক্তিগত তহবিলের লেনদেন ({range})
               </div>
               <table className="print-table tbl-ea tbl-ea-detail">
                 <thead>
@@ -732,11 +754,151 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
             </>
           )}
 
-      {/* ---------------- সংযুক্তি-২: খাতওয়ারি বিস্তারিত ---------------- */}
+          {/* ---- দোকানের জামানতের হিসাব ও বিশ্লেষণ ----
+              জামানত আয় নয়; তবে মাসে মাসে ভাড়া ও বিদ্যুৎ বিলে সমন্বয় হলে সেই অংশ
+              সমিতির আয় হয়ে যায়। নগদ খতিয়ানের জমা-খরচে এটি নেই বলে এখানে আলাদা। */}
+          {hasDeposit && (
+            <>
+              {/* ছাপায় নতুন পাতা থেকে শুরু (ea-break-before) — নইলে ছকটি আগের
+                  সংযুক্তির নিচে দুই সারি ছেপে পরের পাতায় ভেঙে যেত */}
+              <div
+                className={`shop-page-title${annexDeposit > 1 ? ' ea-break-before' : ''}`}
+                style={annexDeposit > 1 ? { marginTop: '14px' } : undefined}
+              >
+                সংযুক্তি-{U.bnDigits(annexDeposit)} — দোকানের জামানতের (অ্যাডভান্স) হিসাব ও বিশ্লেষণ — {mShort(dep.asOf)} পর্যন্ত
+              </div>
+              <table className="print-table tbl-ea tbl-ea-detail tbl-ea-deposit">
+                <thead>
+                  <tr>
+                    <th style={{ width: '10%', textAlign: 'left' }}>দোকান</th>
+                    <th style={{ textAlign: 'left' }}>ভাড়াটিয়া</th>
+                    <th className="th-paid" style={{ width: '15%' }}>জামানত গ্রহণ</th>
+                    <th style={{ width: '11%' }}>ভাড়ায়<br />সমন্বয়</th>
+                    <th style={{ width: '11%' }}>বিদ্যুৎ বিলে<br />সমন্বয়</th>
+                    <th style={{ width: '9%' }}>ফেরত</th>
+                    <th className="th-exp" style={{ width: '12%' }}>অবশিষ্ট জামানত<br />(ফেরতযোগ্য)</th>
+                    <th className="th-due" style={{ width: '11%' }}>ভাড়া বকেয়া</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dep.rows.map((r) => (
+                    <tr key={r.key}>
+                      <td style={{ textAlign: 'left', fontWeight: 700 }}>{r.shop}</td>
+                      <td style={{ textAlign: 'left' }}>
+                        {r.tenant || BLANK}
+                        {!r.isCurrent && <span className="ea-sub"> (আগের ভাড়াটিয়া)</span>}
+                      </td>
+                      <td className="col-paid" style={{ textAlign: 'right' }}>
+                        {r.received
+                          ? <>{money(r.received)} <span className="ea-sub">({r.receivedMonths.map(mShort).join(', ')})</span></>
+                          : <span className="ea-sub">জামানত নেই</span>}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>{r.adjustedRent ? money(r.adjustedRent) : BLANK}</td>
+                      <td style={{ textAlign: 'right' }}>{r.adjustedElec ? money(r.adjustedElec) : BLANK}</td>
+                      <td style={{ textAlign: 'right' }}>{r.refunded ? money(r.refunded) : BLANK}</td>
+                      <td className="col-exp" style={{ textAlign: 'right', fontWeight: 700 }}>{r.received ? money(r.balance) : BLANK}</td>
+                      <td style={{ textAlign: 'right' }}>
+                        {r.due == null ? BLANK : r.due > 0 ? <span className="due-amount">{money(r.due)}</span> : 'নেই'}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="sub-row">
+                    <td colSpan={2} style={{ textAlign: 'right' }}>মোট</td>
+                    <td style={{ textAlign: 'right' }}>{money(dep.totals.received)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(dep.totals.adjustedRent)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(dep.totals.adjustedElec)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(dep.totals.refunded)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(dep.totals.balance)}</td>
+                    <td style={{ textAlign: 'right' }}>{money(dep.totals.due)}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {/* যাঁর জামানত থেকে কাটা হয়েছে তাঁর খাতা — মাসে মাসে কীভাবে কমল */}
+              {dep.ledgers.map((lg) => (
+                <React.Fragment key={lg.key}>
+                  <div className="ea-foot-note" style={{ marginTop: '8px', fontWeight: 700, color: '#0f172a' }}>
+                    {lg.shop}{lg.tenant ? ` — ${lg.tenant}` : ''}: জামানত থেকে মাসে মাসে সমন্বয়ের খাতা
+                  </div>
+                  <table className="print-table tbl-ea tbl-ea-detail tbl-ea-deposit">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '6%' }}>ক্রম</th>
+                        <th style={{ width: '16%', textAlign: 'left' }}>কোন মাসের</th>
+                        <th style={{ textAlign: 'left' }}>বিবরণ</th>
+                        <th style={{ width: '16%', textAlign: 'left' }}>খাতায় ওঠার মাস</th>
+                        <th className="th-paid" style={{ width: '12%' }}>গ্রহণ (+)</th>
+                        <th style={{ width: '12%' }}>সমন্বয় / ফেরত (−)</th>
+                        <th className="th-exp" style={{ width: '13%' }}>জামানত বাকি</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lg.lines.map((ln, i) => (
+                        <tr key={i}>
+                          <td style={{ textAlign: 'center' }}>{U.bnDigits(i + 1)}</td>
+                          <td style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>{mShort(ln.month)}</td>
+                          <td style={{ textAlign: 'left' }}>{DEP_KIND[ln.kind] || ln.kind}</td>
+                          <td style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>{mShort(ln.paidMonth)}</td>
+                          <td className="col-paid" style={{ textAlign: 'right' }}>{ln.kind === 'advance' ? money(ln.amount) : ''}</td>
+                          <td style={{ textAlign: 'right' }}>{ln.kind === 'advance' ? '' : money(ln.amount)}</td>
+                          <td className="col-exp" style={{ textAlign: 'right', fontWeight: 700 }}>{money(ln.left)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </React.Fragment>
+              ))}
+
+              <div className="shop-page-title" style={{ marginTop: '8px', fontSize: '12px' }}>জামানতের বিশ্লেষণ</div>
+              <ol className="ea-obs">
+                <li>
+                  শুরু থেকে মোট জামানত গ্রহণ <b>{money(dep.totals.received)}</b> টাকা।
+                  {dep.totals.adjusted > 0 && (
+                    <> এর <b>{money(dep.totals.adjusted)}</b> ({pct(share(dep.totals.adjusted, dep.totals.received))}) মাসে মাসে ভাড়া
+                      ({money(dep.totals.adjustedRent)}) ও বিদ্যুৎ বিলে ({money(dep.totals.adjustedElec)}) সমন্বয় হয়েছে — এই অংশ সমিতির আয়, আর ফেরত দিতে হবে না।</>
+                  )}
+                  {dep.totals.refunded > 0 && <> দোকান ছাড়ায় ফেরত দেওয়া হয়েছে {money(dep.totals.refunded)}।</>}
+                  {' '}এখনো ফেরতযোগ্য আমানত হিসেবে জমা আছে <b>{money(dep.totals.balance)}</b>
+                  {depHeld.length > 0 && <> ({depHeld.map((r) => `${r.shop} ${money(r.balance)}`).join(', ')})</>}।
+                </li>
+                {dep.period.adjusted > 0 && (
+                  <li>
+                    এই রিপোর্টের সময়কালে ({range}) জামানত থেকে সমন্বয় হয়েছে <b>{money(dep.period.adjusted)}</b> টাকা
+                    (ভাড়া {money(dep.period.adjustedRent)} + বিদ্যুৎ বিল {money(dep.period.adjustedElec)})। সমন্বয়ে নতুন নগদ আসে না —
+                    নগদ এসেছিল জামানত নেওয়ার সময় — তাই ১ম পাতার মোট জমা ({money(a.collection)}) ও ঘাটতির হিসাবে এটি ধরা নেই।
+                    {gap > 0 && (
+                      <> এই সমন্বয়কে আদায় ধরলে মোট জমা দাঁড়ায় <b>{money(a.collection + dep.period.adjusted)}</b>, আর ঘাটতি{' '}
+                        {money(gap)} থেকে কমে <b>{money(gap - dep.period.adjusted)}</b>।</>
+                    )}
+                  </li>
+                )}
+                <li>
+                  অবশিষ্ট {money(dep.totals.balance)} টাকা সমিতির আয় নয়, দায় — ভাড়াটিয়া দোকান ছাড়লে ফেরত দিতে হবে, অথবা চুক্তি অনুযায়ী
+                  পরের মাসগুলোর ভাড়া ও বিলে সমন্বয় হবে। জামানতের নগদ সার্ভিস চার্জের ক্যাশে টেনে আনা হয় না, তাই ১ম পাতার হাতের ক্যাশ
+                  ({money(a.closingCash)}) জামানত বাদে।
+                </li>
+                {depUncovered.length > 0 ? (
+                  <li>
+                    ভাড়া বকেয়া জামানতের চেয়ে বেশি —{' '}
+                    {depUncovered.map((r, i) => (
+                      <span key={r.key}>
+                        {i > 0 ? '; ' : ''}<b>{r.shop}</b>: বকেয়া {money(r.due)}, {r.balance > 0 ? `জামানত ${money(r.balance)}` : 'জামানত নেই'}
+                      </span>
+                    ))}
+                    । এই বকেয়া জামানত দিয়ে ঢাকা নেই।
+                  </li>
+                ) : dep.totals.due > 0 && (
+                  <li>দোকানগুলোর মোট ভাড়া বকেয়া {money(dep.totals.due)} — সবগুলোই নিজ নিজ জামানতের ভেতরে বা চলতি এক মাসের।</li>
+                )}
+              </ol>
+            </>
+          )}
+
+      {/* ---------------- খাতওয়ারি বিস্তারিত ---------------- */}
       {showDetail && (
         <>
-          <div className="shop-page-title" style={hasSupport ? { marginTop: '14px' } : undefined}>
-            সংযুক্তি{hasSupport ? '-২' : ''} — খাতওয়ারি খরচের বিস্তারিত তালিকা ({range}) — মোট {U.bnDigits(detailCount)}টি এন্ট্রি
+          <div className="shop-page-title" style={annexDetail > 1 ? { marginTop: '14px' } : undefined}>
+            সংযুক্তি-{U.bnDigits(annexDetail)} — খাতওয়ারি খরচের বিস্তারিত তালিকা ({range}) — মোট {U.bnDigits(detailCount)}টি এন্ট্রি
           </div>
           <table className="print-table tbl-ea tbl-ea-detail">
             <thead>
