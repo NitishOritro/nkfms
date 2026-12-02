@@ -55,9 +55,19 @@ export function DataProvider({ children }) {
 
   const canWrite = Boolean(session);
 
-  const addToast = useCallback((message, type = 'success') => {
+  // opts (ঐচ্ছিক):
+  //   title   — পপ-আপের শিরোনাম (না দিলে ধরন অনুযায়ী "সফল হয়েছে" ইত্যাদি)
+  //   details — [{ label, value, tone }] বিস্তারিত সারি (যেমন জমার রশিদ)
+  //   sticky  — নিজে থেকে বন্ধ হয় না; "ঠিক আছে" চাপা পর্যন্ত থাকে। বিস্তারিত
+  //             পড়তে সময় লাগে, ৩.৫ সেকেন্ডে মিলিয়ে গেলে পড়া শেষ হয় না।
+  const addToast = useCallback((message, type = 'success', opts = {}) => {
     const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { id, message, type }]);
+    const sticky = Boolean(opts.sticky);
+    setToasts((prev) => [
+      ...prev,
+      { id, message, type, title: opts.title || '', details: opts.details || null, sticky }
+    ]);
+    if (sticky) return;
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3500);

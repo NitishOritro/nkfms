@@ -1540,6 +1540,41 @@ table.data-table tr:focus-within select {
   color: #475569;
 }
 
+/* বিস্তারিতসহ পপ-আপ (জমার রশিদ) — বাঁয়ে কী, ডানে মান */
+.toast-card.has-details {
+  width: min(460px, 100%);
+}
+.toast-details {
+  margin: 14px 0 0;
+  text-align: left;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.toast-details .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.toast-details .row:nth-child(even) { background: #f8fafc; }
+.toast-details .row + .row { border-top: 1px solid #eef2f7; }
+.toast-details dt {
+  flex-shrink: 0;
+  color: #64748b;
+}
+.toast-details dd {
+  margin: 0;
+  font-weight: 700;
+  color: #0f172a;
+  text-align: right;
+}
+.toast-details dd.is-good { color: #15803d; }
+.toast-details dd.is-due { color: #dc2626; }
+
 .toast-ok {
   margin-top: 20px;
   padding: 10px 40px;
@@ -2928,6 +2963,15 @@ table.tbl-dues-summary td .due-amount { font-size: 11px; }
   color: var(--success-dark);
   background: var(--success-light);
   border-color: var(--success-border);
+}
+/* টাকার অঙ্ক লেখার সময় — ঘরটি "জমার পর" হিসাব দেখাচ্ছে; রং বদল নরমভাবে হয়,
+   আর মোটা রেখা জানায় অঙ্কটি এখনো সংরক্ষিত নয়, চলতি হিসাব */
+.form-input.is-auto {
+  transition: color 0.2s, background-color 0.2s, border-color 0.2s;
+}
+.form-input.is-auto.is-live {
+  border-width: 2px;
+  border-style: dashed;
 }
 
 /* এখনো চালু না হওয়া ঘর */

@@ -59,10 +59,28 @@ export function ServiceChargeEntryFormView() {
   // এই ফ্ল্যাট ও মাসে আগে থেকে এন্ট্রি আছে কিনা
   const existing = flatId && month ? getPayment(flatId, month) : null;
 
+  // ---- টাকার অঙ্ক লেখার সাথে সাথে বকেয়া কমে দেখানো ----
+  // লেখা অঙ্কটি সংরক্ষণ হলে হিসাব কোথায় দাঁড়াবে (ধনাত্মক = বকেয়া, ঋণাত্মক =
+  // অগ্রীম)। prevStatus.balance-এ এ মাসের আগের জমা ধরা আছে, তাই "যোগ" হলে শুধু
+  // নতুন অঙ্ক বাদ যায়; "বদল" হলে আগের জমা ফিরে এসে নতুনটি বাদ যায়।
+  const typedAmount = Number(serviceCharge) > 0 ? Number(serviceCharge) : 0;
+  const previewing = Boolean(prevStatus) && typedAmount > 0;
+  const balanceAfter = prevStatus
+    ? prevStatus.balance - typedAmount
+      + (existing && overwriteMode === 'replace' ? Number(existing.amount) || 0 : 0)
+    : 0;
+  // পর্দায় যে হিসাব দেখায় — লেখার সময় জমার পরেরটি, নইলে এখনকারটি
+  const shownBalance = previewing ? balanceAfter : (prevStatus ? prevStatus.balance : 0);
+
+  // বকেয়া/অগ্রীমের লেখা — ফর্মের ঘর ও পপ-আপ, দুই জায়গাতেই একই ভাষা
+  const balanceText = (balance) => {
+    if (balance < 0) return `${U.bnTaka(-balance)} (অগ্রীম জমা)`;
+    return U.bnTaka(balance);
+  };
+
   const previousDueText = () => {
     if (!selectedFlat || !prevStatus) return '';
-    if (prevStatus.advance > 0) return `${U.bnTaka(prevStatus.advance)} (অগ্রীম জমা)`;
-    return U.bnTaka(prevStatus.due);
+    return balanceText(shownBalance);
   };
 
   const collectorName = (id) => {
@@ -103,15 +121,40 @@ export function ServiceChargeEntryFormView() {
       return;
     }
 
-    const finalAmount = existing && overwriteMode === 'add'
-      ? Number(existing.amount) + amount
-      : amount;
+    const adding = Boolean(existing) && overwriteMode === 'add';
+    const finalAmount = adding ? Number(existing.amount) + amount : amount;
     setPayment(flatId, month, { amount: finalAmount, collectorId });
+
+    // পপ-আপে জমার পুরো বিবরণ — কার, কোন মাসের, কত, কে নিলেন, কবে, আর জমার পর
+    // বকেয়া কত রইল। balanceAfter সংরক্ষণের আগের হিসাব থেকে গোনা, তাই এখানে
+    // সরাসরি বসে (setPayment-এর পর data বদলাতে এক রেন্ডার লাগে)।
     addToast(
-      existing && overwriteMode === 'add'
-        ? `${selectedFlat.flatNo} — আগের ${U.bnTaka(existing.amount)}-এর সাথে ${U.bnTaka(amount)} যোগ হয়ে ${U.monthLabel(month)} মাসে মোট ${U.bnTaka(finalAmount)} সংরক্ষিত হয়েছে।`
-        : `${selectedFlat.flatNo} — ${U.monthLabel(month)} মাসে ${U.bnTaka(amount)} সংরক্ষিত হয়েছে।`,
-      'success'
+      '',
+      'success',
+      {
+        title: 'জমা সংরক্ষিত হয়েছে',
+        sticky: true,
+        details: [
+          { label: 'ফ্ল্যাট ও মালিক', value: `${selectedFlat.flatNo} — ${selectedFlat.ownerName || 'নামহীন'}` },
+          { label: 'কোন মাসের জন্য', value: U.monthLabel(month) },
+          {
+            label: 'জমার পরিমাণ',
+            value: adding
+              ? `${U.bnTaka(amount)} (আগের ${U.bnTaka(existing.amount)} সহ এ মাসে মোট ${U.bnTaka(finalAmount)})`
+              : existing
+                ? `${U.bnTaka(amount)} (আগের ${U.bnTaka(existing.amount)} বদলে)`
+                : U.bnTaka(amount),
+            tone: 'good'
+          },
+          { label: 'আদায়কারী', value: collectorName(collectorId) || '—' },
+          { label: 'জমার তারিখ', value: U.monthEndDateLabel(month) },
+          {
+            label: balanceAfter < 0 ? 'জমার পর অগ্রীম' : 'জমার পর বর্তমান বকেয়া',
+            value: balanceAfter === 0 ? 'বকেয়া নেই' : U.bnTaka(Math.abs(balanceAfter)),
+            tone: balanceAfter > 0 ? 'due' : 'good'
+          }
+        ]
+      }
     );
     resetForm(true); // পরের এন্ট্রির জন্য মাসটি রেখে দেওয়া হয়
   };
@@ -204,15 +247,20 @@ export function ServiceChargeEntryFormView() {
               </span>
             </div>
 
-            {/* ---- ৪. বর্তমান বকেয়া (স্বয়ংক্রিয়) ---- */}
+            {/* ---- ৪. বর্তমান বকেয়া (স্বয়ংক্রিয়) ----
+                টাকার অঙ্ক লেখা শুরু করলেই ঘরটি "জমার পর বকেয়া" হয়ে যায় — অঙ্ক
+                যত বাড়ে বকেয়া তত কমে, বেশি দিলে অগ্রীম হয়ে সবুজ দেখায়। নিচের
+                লাইনে হিসাবটি ভেঙে লেখা থাকে (আগে − এই জমা)। */}
             <div className="charge-field">
-              <label className="charge-field-label" htmlFor="scf-due">বর্তমান বকেয়া</label>
+              <label className="charge-field-label" htmlFor="scf-due">
+                {previewing ? 'জমার পর বকেয়া' : 'বর্তমান বকেয়া'}
+              </label>
               <input
                 id="scf-due"
                 type="text"
-                className={`form-input is-auto ${prevStatus && prevStatus.due > 0 ? 'is-due' : ''} ${
-                  prevStatus && prevStatus.advance > 0 ? 'is-advance' : ''
-                }`}
+                className={`form-input is-auto ${prevStatus && shownBalance > 0 ? 'is-due' : ''} ${
+                  prevStatus && shownBalance < 0 ? 'is-advance' : ''
+                } ${previewing ? 'is-live' : ''}`}
                 value={previousDueText()}
                 placeholder="মালিক নির্বাচন করলে এখানে বসবে"
                 readOnly
@@ -220,7 +268,17 @@ export function ServiceChargeEntryFormView() {
               />
               <span className="charge-field-hint">
                 <Lock size={12} />{' '}
-                {month ? `${U.monthLabel(month)} পর্যন্ত, এ মাসের জমাসহ হিসাব` : 'স্বয়ংক্রিয়'}
+                {previewing ? (
+                  <>
+                    জমার আগে <b>{balanceText(prevStatus.balance)}</b>
+                    {existing && overwriteMode === 'replace' && (
+                      <> + আগের জমা <b>{U.bnTaka(existing.amount)}</b> (মুছে যাবে)</>
+                    )}
+                    {' '}− এই জমা <b>{U.bnTaka(typedAmount)}</b>
+                  </>
+                ) : (
+                  month ? `${U.monthLabel(month)} পর্যন্ত, এ মাসের জমাসহ হিসাব` : 'স্বয়ংক্রিয়'
+                )}
               </span>
             </div>
 
@@ -371,22 +429,24 @@ export function ServiceChargeEntryFormView() {
                 <span className="s-label">আদায়কারী</span>
                 <span className="s-value">{collectorName(collectorId) || '—'}</span>
               </div>
+              {/* উপরের ঘরের মতোই — অঙ্ক লেখার সময় জমার পরের হিসাব দেখায় */}
               <div className="s-item">
                 <span className="s-label">
-                  {prevStatus.advance > 0 ? 'বর্তমান অগ্রীম' : 'বর্তমান বকেয়া'}
+                  {previewing ? 'জমার পর ' : 'বর্তমান '}
+                  {shownBalance < 0 ? 'অগ্রীম' : 'বকেয়া'}
                 </span>
                 <span
                   className="s-value"
                   style={{
                     color:
-                      prevStatus.advance > 0
+                      shownBalance < 0
                         ? 'var(--success-dark)'
-                        : prevStatus.due > 0
+                        : shownBalance > 0
                           ? 'var(--danger)'
                           : 'var(--text-main)'
                   }}
                 >
-                  {U.bnTaka(prevStatus.advance > 0 ? prevStatus.advance : prevStatus.due)}
+                  {U.bnTaka(Math.abs(shownBalance))}
                 </span>
               </div>
             </div>
