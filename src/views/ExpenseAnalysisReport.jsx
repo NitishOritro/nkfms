@@ -661,7 +661,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
                     <th className="th-paid">মোট জমা</th>
                     <th>মোট খরচ</th>
                     <th className="grp">উদ্বৃত্ত /<br />(ঘাটতি)</th>
-                    <th className="th-paid grp">কমন ফান্ড<br />থেকে</th>
+                    <th className="th-paid grp">কমন ফান্ড<br />হতে গ্রহণ</th>
                     <th className="th-paid">ব্যক্তিগত<br />তহবিল (নিট)</th>
                     <th className="th-paid">অন্যান্য<br />আয়</th>
                     <th className="grp">ক্যাশ<br />বাড়ল / (কমল)</th>
