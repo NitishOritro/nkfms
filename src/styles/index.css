@@ -2410,6 +2410,11 @@ table.print-table tbody tr:nth-child(even) > td {
 .print-table td.col-deposit { font-weight: 600; }
 
 .print-table th.th-due     { color: #b91c1c; }
+
+/* খরচ — নীল। জমা সবুজ, আর লাল রাখা ঘাটতি ও বকেয়ার জন্য; খরচও লাল হলে
+   "খরচ" আর "ঘাটতি" এক রঙে মিশে যেত */
+.print-table th.th-exp { color: #1d4ed8; background: #eff6ff; }
+.print-table td.col-exp { color: #1d4ed8; }
 .print-table th.th-flat    { color: #1e3a8a; }
 
 /* "কত মাসের বকেয়া" — নিরপেক্ষ স্লেট ধূসর।

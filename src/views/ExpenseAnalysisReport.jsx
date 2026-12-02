@@ -16,6 +16,10 @@ const mShort = (m) => U.monthLabelShort(m);
 const BLANK = <span style={{ color: '#94a3b8' }}>—</span>;
 // ঋণাত্মক অঙ্ক বন্ধনীতে লাল — হিসাবের প্রচলিত রীতি (ঘাটতি, ক্যাশ কমা)
 const signed = (v) => (v < 0 ? <span className="due-amount">({money(-v)})</span> : money(v));
+// বকেয়ার বৃদ্ধি — বাড়লে লাল, কমলে সবুজ বন্ধনীতে
+const signedDue = (v) => (v > 0
+  ? <span className="due-amount">{money(v)}</span>
+  : v < 0 ? <span style={{ color: '#15803d' }}>({money(-v)}) কমেছে</span> : money(0));
 // নিয়মিত খাতে (বিদ্যুৎ/পানি/বেতন) কোনো মাসে এন্ট্রি না থাকলে লাল '-' — চোখে পড়ার জন্য
 const MISSING = <span className="dash">-</span>;
 const REGULAR = ['electricity', 'wasa', 'salary'];
@@ -171,9 +175,9 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
   const maxShare = Math.max(1, ...a.cats.map((c) => c.shareOfExpense));
 
   const sources = [
-    { id: 'sc', label: 'ফ্ল্যাট মালিকদের সার্ভিস চার্জ', amount: a.income.sc, demand: a.demand.flats },
-    { id: 'shopRent', label: 'দোকান ভাড়া', amount: a.income.shopRent, demand: a.demand.shops },
-    { id: 'shopElec', label: 'দোকান থেকে বিদ্যুৎ বিল আদায়', amount: a.income.shopElec, demand: null }
+    { id: 'sc', label: 'ফ্ল্যাট মালিকদের সার্ভিস চার্জ', amount: a.income.sc, demand: a.demand.flats, dueUp: dues.periodFlats },
+    { id: 'shopRent', label: 'দোকান ভাড়া', amount: a.income.shopRent, demand: a.demand.shops, dueUp: dues.periodShops },
+    { id: 'shopElec', label: 'দোকান থেকে বিদ্যুৎ বিল আদায়', amount: a.income.shopElec, demand: null, dueUp: null }
   ];
 
   return (
@@ -208,7 +212,11 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
           <div className={`k ${gap > 0 ? 'is-bad' : 'is-good'}`}>
             <span>{gap > 0 ? 'ঘাটতি (খরচ − মোট জমা)' : 'উদ্বৃত্ত (মোট জমা − খরচ)'}</span>
             <b>{money(Math.abs(gap))}</b>
-            <small>মাসে গড়ে {money(Math.abs(gap) / n)}</small>
+            {/* ঘাটতি কোথা থেকে মিটল — বিস্তারিত গ (ক্যাশের হিসাব) ও সংযুক্তি-১ এ */}
+            <small>
+              মাসে গড়ে {money(Math.abs(gap) / n)}
+              {gap > 0 && <> · পূরণ: "গ" ও সংযুক্তি-১</>}
+            </small>
           </div>
           <div className="k">
             <span>জমার প্রতি ১০০ টাকায় খরচ</span>
@@ -223,10 +231,12 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
             <tr>
               <th style={{ textAlign: 'left' }}>জমার উৎস</th>
               {/* "এই সময়ে ধার্য" কলাম সমিতির নির্দেশে বাদ (২ ডিসে ২৬) */}
-              <th className="th-paid" style={{ width: '16%' }}>জমা</th>
-              <th style={{ width: '13%' }}>ধার্যের কত %</th>
-              <th style={{ width: '13%' }}>মোট জমার %</th>
-              <th style={{ width: '13%' }}>মাসিক গড়</th>
+              <th className="th-paid" style={{ width: '15%' }}>জমা</th>
+              {/* এই সময়ে নতুন বকেয়া — শেষ মাসের বকেয়া − সময়কাল শুরুর আগের বকেয়া */}
+              <th className="th-due" style={{ width: '15%' }}>এই সময়ে<br />বকেয়া বেড়েছে</th>
+              <th style={{ width: '12%' }}>ধার্যের কত %</th>
+              <th style={{ width: '12%' }}>মোট জমার %</th>
+              <th style={{ width: '12%' }}>মাসিক গড়</th>
             </tr>
           </thead>
           <tbody>
@@ -234,6 +244,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
               <tr key={r.id}>
                 <td style={{ textAlign: 'left' }}>{r.label}</td>
                 <td className="col-paid" style={{ textAlign: 'right' }}>{money(r.amount)}</td>
+                <td style={{ textAlign: 'right' }}>{r.dueUp != null ? signedDue(r.dueUp) : BLANK}</td>
                 <td style={{ textAlign: 'right' }}>{r.demand ? pct(share(r.amount, r.demand)) : BLANK}</td>
                 <td style={{ textAlign: 'right' }}>{pct(share(r.amount, a.collection))}</td>
                 <td style={{ textAlign: 'right' }}>{money(r.amount / n)}</td>
@@ -244,12 +255,18 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
             <tr>
               <td style={{ textAlign: 'right' }}>মোট জমা</td>
               <td className="col-paid" style={{ textAlign: 'right' }}>{money(a.collection)}</td>
+              <td style={{ textAlign: 'right' }}>{signedDue(dues.periodFlats + dues.periodShops)}</td>
               <td style={{ textAlign: 'right' }}>{a.demand.total ? pct(share(a.income.sc + a.income.shopRent, a.demand.total)) : BLANK}</td>
               <td style={{ textAlign: 'right' }}>{pct(100)}</td>
               <td style={{ textAlign: 'right' }}>{money(a.collection / n)}</td>
             </tr>
           </tfoot>
         </table>
+        <div className="ea-foot-note">
+          "এই সময়ে বকেয়া বেড়েছে" = {mShort(a.toMonth)} পর্যন্ত বকেয়া − {mShort(U.addMonths(a.fromMonth, -1))} পর্যন্ত বকেয়া
+          (ধার্যের মাস ধরে)। ফ্ল্যাট মালিকদের মোট বকেয়া {mShort(dues.fromMonth)} হতে {money(dues.total)}, যার মধ্যে{' '}
+          {money(dues.before)} এই সময়কাল শুরুর আগের — বিস্তারিত "ঘ"। "জমা" খতিয়ানের মাস ধরে, তাতে আগের মাসের বকেয়া আদায়ও আছে।
+        </div>
 
         <div className="shop-page-title">খ. খরচ — কোন খাতে কত</div>
         <table className="print-table tbl-ea">
@@ -466,7 +483,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
             <tr>
               <th rowSpan={2} style={{ textAlign: 'left', width: '13%' }}>খতিয়ানের মাস</th>
               <th colSpan={3} className="th-paid grp">জমা</th>
-              <th colSpan={6} className="grp">খরচ</th>
+              <th colSpan={6} className="th-exp grp">খরচ</th>
               <th rowSpan={2} className="grp" style={{ width: '10%' }}>উদ্বৃত্ত /<br />(ঘাটতি)</th>
             </tr>
             <tr>
@@ -474,9 +491,9 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
               <th className="th-paid">দোকান</th>
               <th className="th-paid">মোট জমা</th>
               {a.cats.map((c, i) => (
-                <th key={c.id} className={i === 0 ? 'grp' : undefined}>{c.short}</th>
+                <th key={c.id} className={i === 0 ? 'th-exp grp' : 'th-exp'}>{c.short}</th>
               ))}
-              <th>মোট খরচ</th>
+              <th className="th-exp">মোট খরচ</th>
             </tr>
           </thead>
           <tbody>
@@ -493,7 +510,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
                     {m.expense[c.id] ? money(m.expense[c.id]) : REGULAR.includes(c.id) ? MISSING : BLANK}
                   </td>
                 ))}
-                <td style={{ textAlign: 'right', fontWeight: 700 }}>{money(m.opExpense)}</td>
+                <td className="col-exp" style={{ textAlign: 'right', fontWeight: 700 }}>{money(m.opExpense)}</td>
                 <td className="grp" style={{ textAlign: 'right', fontWeight: 700 }}>
                   {m.net < 0
                     ? <span className="due-amount">({money(-m.net)})</span>
@@ -511,7 +528,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
               {a.cats.map((c, i) => (
                 <td key={c.id} className={i === 0 ? 'grp' : undefined} style={{ textAlign: 'right' }}>{money(c.total)}</td>
               ))}
-              <td style={{ textAlign: 'right' }}>{money(a.opExpense)}</td>
+              <td className="col-exp" style={{ textAlign: 'right' }}>{money(a.opExpense)}</td>
               <td className="grp" style={{ textAlign: 'right' }}>
                 {a.net < 0 ? <span className="due-amount">({money(-a.net)})</span> : money(a.net)}
               </td>

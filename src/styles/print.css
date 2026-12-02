@@ -308,6 +308,19 @@
     print-color-adjust: exact !important;
   }
 
+  /* খরচ — নীল (index.css দেখুন) */
+  .print-table th.th-exp {
+    color: #1d4ed8 !important;
+    background: #eff6ff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .print-table td.col-exp {
+    color: #1d4ed8 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   .print-table th.th-due {
     color: #b91c1c !important;
     -webkit-print-color-adjust: exact !important;

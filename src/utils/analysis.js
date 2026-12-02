@@ -5,7 +5,7 @@
 // প্রতিটি সারি/উপ-লাইনের লেখা দেখে খাত ঠিক করা হয় (নিচের নিয়ম)। যে লেখা কোনো
 // নিয়মে পড়ে না, সেটি "বিবিধ"-এ যায় — বিবিধই তো "আর যা আছে সব"।
 import * as U from './format';
-import { ledgerSummary, chargeUpTo, shopChargeUpTo, summary, dueMonthsEquivalent } from './calc';
+import { ledgerSummary, chargeUpTo, shopChargeUpTo, summary, dueMonthsEquivalent, shopStatus } from './calc';
 
 /** খরচের খাত — রিপোর্টের কলামের ক্রমেই */
 export const EXPENSE_CATS = [
@@ -121,6 +121,11 @@ export function flatDues(data, fromMonth, toMonth) {
     fromMonth: settings.startMonth || '2024-08',
     beforeMonth,
     before: summary(data, beforeMonth).totals.totalDue,
+    // এই বিশ্লেষণের সময়কালে বকেয়া কত বাড়ল — শেষ মাসের বকেয়া − শুরুর আগের মাসের বকেয়া
+    // (ধার্যের মাস ধরে; ফ্ল্যাট payments থেকে, দোকান shop_rents থেকে)
+    periodFlats: totals.totalDue - summary(data, beforeMonth).totals.totalDue,
+    periodShops: (data.shops || []).reduce(
+      (t, sh) => t + shopStatus(data, sh, toMonth).due - shopStatus(data, sh, beforeMonth).due, 0),
     rows: list
   };
 }
