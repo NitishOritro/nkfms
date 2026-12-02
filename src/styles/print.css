@@ -326,6 +326,17 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+  /* একই ঘরে দুই রঙ — "বৃদ্ধি" সবুজ, "(হ্রাস)" লাল */
+  .print-table th .th-up {
+    color: #15803d !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .print-table th .th-down {
+    color: #b91c1c !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 
   .print-table th.th-flat {
     color: #1e3a8a !important;

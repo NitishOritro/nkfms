@@ -711,7 +711,8 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
                     <th className="th-paid grp">কমন ফান্ড<br />হতে গ্রহণ</th>
                     <th className="th-paid">ব্যক্তিগত<br />তহবিল (নিট)</th>
                     <th className="th-paid">অন্যান্য<br />আয়</th>
-                    <th className="grp">ক্যাশ<br />বাড়ল / (কমল)</th>
+                    {/* শিরোনামে "বৃদ্ধি" সবুজ, "(হ্রাস)" লাল (সমিতির নির্দেশ, ২ ডিসে ২৬) */}
+                    <th className="grp">ক্যাশ<br /><span className="th-up">বৃদ্ধি</span> / <span className="th-down">(হ্রাস)</span></th>
                     <th>মাস শেষে<br />হাতে ক্যাশ</th>
                     <th style={{ textAlign: 'left', width: '20%' }}>ঘাটতি মিটেছে</th>
                   </tr>

@@ -2410,6 +2410,8 @@ table.print-table tbody tr:nth-child(even) > td {
 .print-table td.col-deposit { font-weight: 600; }
 
 .print-table th.th-due     { color: #b91c1c; }
+.print-table th .th-up     { color: #15803d; }
+.print-table th .th-down   { color: #b91c1c; }
 
 /* খরচ — নীল। জমা সবুজ, আর লাল রাখা ঘাটতি ও বকেয়ার জন্য; খরচও লাল হলে
    "খরচ" আর "ঘাটতি" এক রঙে মিশে যেত */
