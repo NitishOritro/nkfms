@@ -117,6 +117,8 @@ export function flatDues(data, fromMonth, toMonth) {
     count: list.length,
     flatCount: totals.flatCount,
     advance: totals.totalAdvance,
+    // বকেয়া কোন মাস থেকে গোনা — সার্ভিস চার্জ ধার্য শুরুর মাস (সেটিংসের startMonth)
+    fromMonth: settings.startMonth || '2024-08',
     beforeMonth,
     before: summary(data, beforeMonth).totals.totalDue,
     rows: list

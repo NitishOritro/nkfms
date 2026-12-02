@@ -396,7 +396,9 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
         {/* ফ্ল্যাট মালিকগণের বকেয়া — আলাদা হিসাব। উপরের জমা-খরচ খতিয়ান থেকে, আর এটি
             ফ্ল্যাটভিত্তিক আদায়ের খাতা থেকে (বকেয়া তালিকার অঙ্ক)। পাশাপাশি তিন ভাগে —
             ২৭টি ফ্ল্যাটও ৯ সারিতে ধরে, ফলে ক থেকে ঘ পর্যন্ত সব এক পাতাতেই থাকে। */}
-        <div className="shop-page-title">ঘ. ফ্ল্যাট মালিকগণের বকেয়া সার্ভিস চার্জ — {mShort(dues.asOf)} পর্যন্ত</div>
+        {/* বকেয়া সার্ভিস চার্জ শুরুর মাস (আগস্ট-২৪) থেকে রিপোর্টে বাছা মাস পর্যন্ত —
+            বিশ্লেষণের সময়কাল (ফেব্রুয়ারি-২৫ থেকে) নয় */}
+        <div className="shop-page-title">ঘ. ফ্ল্যাট মালিকগণের বকেয়া সার্ভিস চার্জ — {mShort(dues.fromMonth)} হতে {mShort(dues.asOf)} পর্যন্ত</div>
         {dues.rows.length > 0 ? (
           <table className="print-table tbl-ea tbl-ea-dues">
             <thead>
@@ -443,8 +445,7 @@ export function ExpenseAnalysisPages({ a, headBlock, signsBlock, footerLinkBlock
           <div className="ea-foot-note">{mShort(dues.asOf)} পর্যন্ত কোনো ফ্ল্যাটের সার্ভিস চার্জ বকেয়া নেই।</div>
         )}
         <div className="ea-foot-note">
-          সময়কালের শুরুতে ({mShort(dues.beforeMonth)} পর্যন্ত) বকেয়া ছিল {money(dues.before)};{' '}
-          এই {U.bnDigits(n)} মাসে {dues.total >= dues.before ? 'বেড়েছে' : 'কমেছে'} {money(Math.abs(dues.total - dues.before))}।
+          {mShort(dues.fromMonth)} (সার্ভিস চার্জ ধার্য শুরু) হতে {mShort(dues.asOf)} পর্যন্ত মোট ধার্য থেকে মোট জমা বাদে যা বাকি।
           {dues.advance > 0 && <> এর বাইরে অগ্রীম জমা আছে {money(dues.advance)}।</>}
           {' '}"মাস" = বকেয়া কত মাসের ধার্যের সমান। বকেয়ার অঙ্ক ফ্ল্যাটভিত্তিক আদায়ের খাতা থেকে (বকেয়া তালিকার সমান) — {mShort(dues.asOf)} মাসের ধার্যসহ; উপরের জমা-খরচের হিসাবে এটি ধরা হয়নি।
         </div>
