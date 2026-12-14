@@ -422,16 +422,6 @@ export function ReportView({
         lastUnpaid: unpaidRows.length ? unpaidRows[unpaidRows.length - 1].month : null
       };
     });
-  // "অক্টোবর-২৫ হতে অক্টোবর-২৬" — বকেয়া না থাকলে '—'
-  const duesRangeLabel = (d, br = false) => {
-    if (!d.firstUnpaid) return '—';
-    if (d.firstUnpaid === d.lastUnpaid) return U.monthLabelShort(d.firstUnpaid);
-    return br ? (
-      <>
-        {U.monthLabelShort(d.firstUnpaid)} হতে<br />{U.monthLabelShort(d.lastUnpaid)}
-      </>
-    ) : `${U.monthLabelShort(d.firstUnpaid)} হতে ${U.monthLabelShort(d.lastUnpaid)}`;
-  };
   const duesTotals = duesList.reduce(
     (acc, d) => {
       acc.charged += d.status.opening + d.status.charged;
@@ -1647,15 +1637,7 @@ export function ReportView({
                           <span className="due-amount">{U.bnNumber(sum((c) => c.status.due))}</span>
                         </td>
                       </tr>
-                      <tr className="range-row">
-                        <td style={{ textAlign: 'left' }}>বকেয়া যে মাস হতে<br />যে মাস পর্যন্ত</td>
-                        {cols.map((c) => (
-                          <td key={c.flat.id} style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                            {duesRangeLabel(c, true)}
-                          </td>
-                        ))}
-                        <td></td>
-                      </tr>
+                      {/* "বকেয়া যে মাস হতে যে মাস পর্যন্ত" সারি সমিতির নির্দেশে বাদ (১৪ ডিসে ২৬) */}
                     </tfoot>
                   </table>
                 </div>
